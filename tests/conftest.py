@@ -33,7 +33,7 @@ def fichier():
 
 @pytest.fixture
 def config(tmp_path):
-    return Config(dossier=tmp_path, base=AUTRE_BASE, adresse="http://testserver")
+    return Config(dossier=tmp_path, base=AUTRE_BASE, adresse="http://testserver", sauvegarde_minutes=0)
 
 
 @pytest.fixture(scope="session")

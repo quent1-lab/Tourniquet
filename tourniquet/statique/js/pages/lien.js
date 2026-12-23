@@ -24,7 +24,7 @@ export const pour = jeton => ({
         champs: [
           // Pour que le gestionnaire de mots de passe retienne la bonne adresse.
           el('input', { type: 'email', autocomplete: 'username', value: lien.email, hidden: true, readonly: true }),
-          invitation && champ('nom', 'Votre prénom ou surnom', { autocomplete: 'given-name', maxlength: 100 }),
+          invitation && champ('nom', 'Ton prénom ou ton surnom', { autocomplete: 'given-name', maxlength: 100 }),
           nouveau(),
         ].filter(Boolean),
         bouton: invitation ? 'Créer mon compte' : 'Enregistrer',

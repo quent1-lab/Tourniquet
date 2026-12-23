@@ -9,9 +9,9 @@ REGLAGES = {
         {"cle": "dp", "nom": "DP"},
     ],
     "niveaux": [
-        {"cle": "a_revoir", "nom": "À revoir"},
-        {"cle": "moyen", "nom": "Moyen"},
-        {"cle": "acquis", "nom": "Acquis"},
+        {"cle": "a_revoir", "nom": "À revoir", "couleur": "#f2937e"},
+        {"cle": "moyen", "nom": "Moyen", "couleur": "#f0c25c"},
+        {"cle": "acquis", "nom": "Acquis", "couleur": "#6fc29a"},
     ],
     "annees": ["2022-2023", "2023-2024", "2024-2025", "2025-2026"],
     "sessions": 2,

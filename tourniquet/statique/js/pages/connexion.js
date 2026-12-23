@@ -7,7 +7,7 @@ export function dessiner({ etat, demarrer }) {
   return el('div', { class: 'entree' },
     el('div', { class: 'carte' },
       el('h1', {}, 'Bonjour'),
-      el('p', { class: 'doux' }, 'Connectez-vous pour retrouver vos révisions.'),
+      el('p', { class: 'doux' }, 'Connecte-toi pour retrouver tes révisions.'),
       formulaire({
         champs: [
           champ('email', 'Adresse électronique', { type: 'email', autocomplete: 'username' }),

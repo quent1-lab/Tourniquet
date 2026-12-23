@@ -15,6 +15,8 @@ class Config:
     )
     proxys: frozenset[str] = field(default_factory=frozenset)  # seuls hôtes crus sur X-Forwarded-For
 
+    sauvegarde_minutes: int = 15  # copie si la base a changé ; 0 : aucune copie automatique
+
     @property
     def url_base(self) -> str:
         return self.base or f"sqlite:///{self.dossier / 'tourniquet.db'}"
@@ -41,5 +43,6 @@ def lire_config() -> Config:
         base=e.get("TOURNIQUET_BASE", ""),
         adresse=e.get("TOURNIQUET_ADRESSE", defaut.adresse).rstrip("/"),
         source=e.get("TOURNIQUET_SOURCE", defaut.source),
+        sauvegarde_minutes=int(e.get("TOURNIQUET_SAUVEGARDE_MINUTES", defaut.sauvegarde_minutes)),
         proxys=frozenset(p.strip() for p in e.get("TOURNIQUET_PROXYS", "").split(",") if p.strip()),
     )

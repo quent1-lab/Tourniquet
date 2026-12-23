@@ -18,7 +18,7 @@ function motDePasse() {
         fait.textContent = '';
         await envoyer('/compte/mot-de-passe', valeurs);
         form.reset();
-        fait.textContent = 'Mot de passe changé. Vos autres appareils sont déconnectés.';
+        fait.textContent = 'Mot de passe changé. Tes autres appareils sont déconnectés.';
       },
     }));
 }
@@ -26,7 +26,7 @@ function motDePasse() {
 export async function dessiner({ etat, demarrer }) {
   const { compte, version, source } = etat;
   return el('div', { class: 'profil' },
-    el('div', { class: 'colonne' },
+    el('div', {},
       el('section', { class: 'carte' }, el('h2', {}, compte.nom), el('p', { class: 'doux' }, compte.email),
         el('div', { class: 'rangee' },
           el('button', { class: 'second', async onclick() { await envoyer('/deconnexion'); await demarrer(); } }, 'Se déconnecter'))),

@@ -3,11 +3,13 @@
 Pour PostgreSQL, ces opérations reviennent à ses propres outils (pg_dump, pg_restore).
 """
 
+import logging
 import os
 import sqlite3
 import tempfile
+import threading
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -18,7 +20,10 @@ from tourniquet.base import schema as t
 from tourniquet.config import Config
 from tourniquet.erreurs import Conflit, Introuvable, Invalide
 
-GARDER = 30
+GARDER = 30  # sauvegardes gardées par motif
+TOUTES = timedelta(days=1)  # copies continues : toutes sur cette durée, puis la dernière de chaque jour
+JOURS = 30
+journal = logging.getLogger("tourniquet.sauvegarde")
 
 
 def _fichier(config: Config) -> Path:
@@ -61,7 +66,7 @@ def _nettoyer(fichier: Path) -> None:
         Path(f"{fichier}{suffixe}").unlink(missing_ok=True)
 
 
-def sauvegarder(config: Config, motif: str = "auto", garder: int = GARDER) -> Path:
+def sauvegarder(config: Config, motif: str = "manuelle", garder: int = GARDER) -> Path:
     source = _fichier(config)
     if not source.exists():
         raise Introuvable("Aucune base à sauvegarder.")
@@ -81,6 +86,59 @@ def sauvegarder(config: Config, motif: str = "auto", garder: int = GARDER) -> Pa
     for ancienne in sorted(dossier.glob(f"*Z-{motif}.db"))[:-garder]:
         ancienne.unlink()
     return cible
+
+
+def trier(dossier: Path, maintenant: datetime) -> None:
+    """Allège les copies continues : toutes celles du jour, puis une par jour pendant un mois."""
+    gardees = set()
+    for fichier in sorted(dossier.glob("*Z-continue.db"), reverse=True):
+        le = datetime.strptime(fichier.name.split("-")[0], "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+        recente = maintenant - le < TOUTES
+        if not recente and (le.date() in gardees or maintenant - le > timedelta(days=JOURS)):
+            fichier.unlink()
+        gardees.add(le.date())
+
+
+class Continue:
+    """Copie la base à intervalle régulier, quand elle a changé, pendant que le site tourne."""
+
+    def __init__(self, config: Config):
+        self.config = config
+        self._arret = threading.Event()
+        self._fil: threading.Thread | None = None
+        self._version: int | None = None
+
+    def demarrer(self) -> None:
+        url = sa.make_url(self.config.url_base)
+        if self.config.sauvegarde_minutes > 0 and url.get_backend_name() == "sqlite":
+            self._fil = threading.Thread(target=self._tourner, name="sauvegarde", daemon=True)
+            self._fil.start()
+
+    def arreter(self) -> None:
+        self._arret.set()
+        if self._fil:
+            self._fil.join(timeout=30)
+
+    def _tourner(self) -> None:
+        # `data_version` change dès qu'une autre connexion écrit : rien à copier sinon.
+        with closing(sqlite3.connect(_fichier(self.config), timeout=30, isolation_level=None)) as temoin:
+            while True:
+                fini = self._arret.is_set()
+                try:
+                    self._passer(temoin)
+                except Exception:
+                    journal.exception("Sauvegarde continue en échec ; nouvel essai au prochain passage.")
+                if fini:  # une dernière copie à l'arrêt, puis on s'en va
+                    return
+                self._arret.wait(self.config.sauvegarde_minutes * 60)
+
+    def _passer(self, temoin: sqlite3.Connection) -> None:
+        version = temoin.execute("PRAGMA data_version").fetchone()[0]
+        if version == self._version:
+            return
+        sauvegarder(self.config, "continue", garder=10_000)
+        trier(self.config.sauvegardes, datetime.now(UTC))
+        self._version = version
 
 
 def restaurer(config: Config, sauvegarde: Path, forcer: bool = False) -> Path | None:

@@ -1,0 +1,54 @@
+// La ligne d'un item sur la page semestre.
+import { $, el, icone } from '../dom.js';
+import { college, fois, lienLisa, niveau, R, tours } from '../suivi.js';
+
+const couleurNiveau = (e, n) => (n ? e.style.setProperty('--n', n.couleur) : e.style.removeProperty('--n'));
+
+export function ligneItem(i, { valider, evaluer, detail }) {
+  const autres = i.colleges.slice(1);
+  const lien = lienLisa(i);
+  const numero = i.numero ?? '';
+  const ligne = el('article', { class: 'item', 'data-id': i.id },
+    el('span', { class: 'num' }, i.numero ?? '?'),
+    el('div', { class: 'nom' },
+      el('a', lien ? { href: lien, target: '_blank', rel: 'noreferrer', title: 'Ouvrir la fiche LISA' } : {}, i.libelle),
+      el('p', {}, college(i),
+        autres.length > 0 && el('span', { class: 'aut' }, `, ${autres.slice(0, 2).join(', ')}${autres.length > 2 ? '…' : ''}`),
+        el('span', { class: 'nivtxt' })),
+      el('button', { type: 'button', class: 'rq', title: 'Modifier la remarque', onclick: () => detail(i, true) }, el('span'))),
+    el('div', { class: 'ets' }, R.etapes.map(e =>
+      el('button', { type: 'button', class: 'et', onclick: () => valider(i, e.cle) }, el('span', {}, e.nom),
+        el('span', { class: 'jauge' }, Array.from({ length: R.passages }, () => el('b')))))),
+    el('div', { class: 'nw' }, el('select', { class: 'niv', 'aria-label': `Maîtrise de l’item ${numero}`,
+      onchange: e => evaluer(i, e.target.value || null) },
+    el('option', { value: '' }, 'Maîtrise'), R.niveaux.map(n => el('option', { value: n.cle }, n.nom)))),
+    el('span', { class: 'finitxt' }, 'Terminé'),
+    el('button', { type: 'button', class: 'plus', 'aria-label': `Dates et remarque, item ${numero}`, onclick: () => detail(i) }, icone('note')));
+  peindre(i, ligne);
+  return ligne;
+}
+
+/** Accorde une ligne déjà affichée à l'état de son item. */
+export function peindre(i, ligne = $(`.item[data-id="${i.id}"]`)) {
+  if (!ligne) return;
+  const t = tours(i);
+  const n = niveau(i.niveau);
+  ligne.classList.toggle('fini', t >= R.passages);
+  ligne.querySelectorAll('.et').forEach((b, rang) => {
+    const { cle, nom } = R.etapes[rang];
+    const k = fois(i, cle);
+    b.classList.toggle('reste', k <= t);
+    b.disabled = k >= R.passages;
+    b.querySelectorAll('b').forEach((s, p) => { s.classList.toggle('ok', p < k); s.classList.toggle('pro', p === k); });
+    b.setAttribute('aria-label', `${nom} : ${k} sur ${R.passages}${k < R.passages ? `, valider le tour ${k + 1}` : ', terminé'}`);
+  });
+  $('.niv', ligne).value = i.niveau ?? '';
+  couleurNiveau($('.nw', ligne), n);
+  const texte = $('.nivtxt', ligne);
+  couleurNiveau(texte, n);
+  texte.textContent = n?.nom ?? '';
+  texte.hidden = !n;
+  $('.rq span', ligne).textContent = i.remarque;
+  $('.rq', ligne).hidden = !i.remarque.trim();
+  ligne.classList.toggle('avecrq', Boolean(i.remarque.trim()));
+}

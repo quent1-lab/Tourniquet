@@ -60,9 +60,44 @@ programme = sa.Table(
     _id(),
     sa.Column("faculte_id", sa.ForeignKey("faculte.id", ondelete="RESTRICT"), nullable=False),
     sa.Column("nom", sa.String(200), nullable=False),
-    sa.Column("reglages", sa.JSON, nullable=False),
+    sa.Column("passages", sa.Integer, nullable=False),
+    sa.Column("sessions", sa.Integer, nullable=False),
+    sa.Column("bareme", sa.Integer, nullable=False),
+    sa.Column("lisa", sa.String(300), nullable=False),
     sa.Column("cree_le", Instant, nullable=False),
     sa.UniqueConstraint("faculte_id", "nom"),
+    sa.CheckConstraint("passages > 0 AND sessions > 0 AND bareme > 0", name="reglages"),
+)
+
+# Une clé d'étape ou de niveau est stable et ne se réutilise jamais ; son nom peut changer.
+etape = sa.Table(
+    "etape",
+    metadata,
+    _id(),
+    sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("cle", sa.String(30), nullable=False),
+    sa.Column("nom", sa.String(60), nullable=False),
+    sa.Column("ordre", sa.Integer, nullable=False),
+    sa.UniqueConstraint("programme_id", "cle"),
+)
+
+niveau = sa.Table(
+    "niveau",
+    metadata,
+    _id(),
+    sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("cle", sa.String(30), nullable=False),
+    sa.Column("nom", sa.String(60), nullable=False),
+    sa.Column("couleur", sa.String(7), nullable=False),
+    sa.Column("ordre", sa.Integer, nullable=False),
+    sa.UniqueConstraint("programme_id", "cle"),
+)
+
+annee = sa.Table(
+    "annee",
+    metadata,
+    sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("nom", sa.String(20), primary_key=True),
 )
 
 semestre = sa.Table(
@@ -124,29 +159,16 @@ ligne = sa.Table(
     sa.Index(None, "programme_id", "numero"),
 )
 
-college = sa.Table(
-    "college",
-    metadata,
-    _id(),
-    sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), nullable=False),
-    sa.Column("nom", sa.String(200), nullable=False),
-    sa.UniqueConstraint("programme_id", "nom"),
-    sa.UniqueConstraint("id", "programme_id"),
-)
+# Les collèges sont nationaux : communs à tous les programmes.
+college = sa.Table("college", metadata, _id(), sa.Column("nom", sa.String(200), nullable=False, unique=True))
 
 ligne_college = sa.Table(
     "ligne_college",
     metadata,
-    sa.Column("ligne_id", sa.String(36), primary_key=True),
-    sa.Column("college_id", sa.String(36), primary_key=True),
-    sa.Column("programme_id", sa.String(36), nullable=False),
+    sa.Column("ligne_id", sa.ForeignKey("ligne.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("college_id", sa.ForeignKey("college.id", ondelete="RESTRICT"), primary_key=True),
     sa.Column("rang", sa.Integer, nullable=False),  # 0 : collège principal
-    sa.ForeignKeyConstraint(
-        ["ligne_id", "programme_id"], ["ligne.id", "ligne.programme_id"], ondelete="RESTRICT"
-    ),
-    sa.ForeignKeyConstraint(
-        ["college_id", "programme_id"], ["college.id", "college.programme_id"], ondelete="RESTRICT"
-    ),
+    sa.UniqueConstraint("ligne_id", "rang"),
     sa.CheckConstraint("rang >= 0", name="rang"),
 )
 
@@ -182,7 +204,7 @@ lien_acces = sa.Table(
     metadata,
     sa.Column("empreinte", sa.String(64), primary_key=True),
     sa.Column("type", sa.String(20), nullable=False),
-    sa.Column("email", sa.String(254), nullable=False),
+    sa.Column("email", sa.String(254)),  # invitation seulement
     sa.Column("role", sa.String(20)),  # invitation seulement
     sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT")),  # invitation seulement
     sa.Column(
@@ -192,8 +214,8 @@ lien_acces = sa.Table(
     sa.Column("expire_le", Instant, nullable=False),
     sa.Column("utilise_le", Instant),
     sa.CheckConstraint(
-        "(type = 'invitation' AND role IS NOT NULL AND utilisateur_id IS NULL)"
-        " OR (type = 'mot_de_passe' AND role IS NULL AND utilisateur_id IS NOT NULL)",
+        "(type = 'invitation' AND email IS NOT NULL AND role IS NOT NULL AND utilisateur_id IS NULL)"
+        " OR (type = 'mot_de_passe' AND email IS NULL AND role IS NULL AND utilisateur_id IS NOT NULL)",
         name="type",
     ),
 )
@@ -205,4 +227,75 @@ tentative = sa.Table(
     sa.Column("cle", sa.String(64), nullable=False),
     sa.Column("le", Instant, nullable=False),
     sa.Index(None, "cle", "le"),
+)
+
+# --- Suivi : personnel. Des faits datés, aucun total : tout le reste se calcule. ---
+
+
+def _a_utilisateur(**options) -> sa.Column:
+    return sa.Column("utilisateur_id", sa.ForeignKey("utilisateur.id", ondelete="CASCADE"), **options)
+
+
+realisation = sa.Table(
+    "realisation",
+    metadata,
+    _a_utilisateur(primary_key=True),
+    sa.Column("ligne_id", sa.ForeignKey("ligne.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("passage", sa.Integer, primary_key=True),
+    sa.Column("fait_le", sa.Date),  # jour de l'étudiant ; vide si inconnu
+    sa.Column("cree_le", Instant, nullable=False),
+    sa.CheckConstraint("passage > 0", name="passage"),
+)
+
+# Historique : la ligne au plus grand identifiant vaut aujourd'hui.
+maitrise = sa.Table(
+    "maitrise",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False),
+    sa.Column("ligne_id", sa.ForeignKey("ligne.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("niveau_id", sa.ForeignKey("niveau.id", ondelete="RESTRICT")),  # vide : plus évalué
+    sa.Column("le", Instant, nullable=False),
+    sa.Index(None, "utilisateur_id", "ligne_id"),
+    sqlite_autoincrement=True,
+)
+
+remarque = sa.Table(
+    "remarque",
+    metadata,
+    _a_utilisateur(primary_key=True),
+    sa.Column("ligne_id", sa.ForeignKey("ligne.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("texte", sa.Text, nullable=False),
+    sa.Column("modifie_le", Instant, nullable=False),
+)
+
+# L'ordre de saisie est celui des identifiants.
+note_annale = sa.Table(
+    "note_annale",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False),
+    sa.Column("module_id", sa.ForeignKey("module.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("annee", sa.String(20), nullable=False),
+    sa.Column("session", sa.Integer, nullable=False),
+    sa.Column("note", sa.Numeric(5, 2, asdecimal=False), nullable=False),
+    sa.Column("bareme", sa.Integer, nullable=False),  # celui du jour : le réglage peut changer ensuite
+    sa.Column("cree_le", Instant, nullable=False),
+    sa.Column("supprime_le", Instant),
+    sa.Index(None, "utilisateur_id", "module_id"),
+    sa.CheckConstraint("note >= 0 AND note <= bareme", name="note"),
+    sqlite_autoincrement=True,
+)
+
+bloc_note = sa.Table(
+    "bloc_note",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False, index=True),
+    sa.Column("texte", sa.Text, nullable=False),
+    sa.Column("cree_le", Instant, nullable=False),
+    sa.Column("modifie_le", Instant, nullable=False),
+    sa.Column("supprime_le", Instant),
+    sqlite_autoincrement=True,
 )

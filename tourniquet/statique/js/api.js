@@ -13,9 +13,10 @@ async function appeler(methode, chemin, corps) {
       method: methode,
       headers: corps ? { 'Content-Type': 'application/json' } : {},
       body: corps && JSON.stringify(corps),
+      keepalive: methode !== 'GET' && JSON.stringify(corps ?? '').length < 50_000, // part même si la page se ferme
     });
   } catch {
-    throw new ErreurApi('reseau', 'Le serveur ne répond pas. Vérifiez votre connexion.');
+    throw new ErreurApi('reseau', 'Le serveur ne répond pas. Vérifie ta connexion.');
   }
   if (reponse.status === 204) return null;
   const donnees = await reponse.json().catch(() => ({}));
@@ -27,3 +28,5 @@ async function appeler(methode, chemin, corps) {
 
 export const lire = chemin => appeler('GET', chemin);
 export const envoyer = (chemin, corps = {}) => appeler('POST', chemin, corps);
+export const remplacer = (chemin, corps) => appeler('PUT', chemin, corps);
+export const supprimer = chemin => appeler('DELETE', chemin);

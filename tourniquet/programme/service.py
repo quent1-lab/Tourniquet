@@ -23,12 +23,33 @@ def creer(c: sa.Connection, acteur: Acteur, faculte: str, nom: str) -> str:
     if c.scalar(sa.select(p.id).where(p.faculte_id == faculte_id, p.nom == nom)):
         raise Conflit("Ce programme existe déjà.")
     ident = t.nouvel_id()
+    simples = {k: REGLAGES[k] for k in ("passages", "sessions", "bareme", "lisa")}
     c.execute(
         t.programme.insert().values(
-            id=ident, faculte_id=faculte_id, nom=nom, reglages=REGLAGES, cree_le=t.maintenant()
+            id=ident, faculte_id=faculte_id, nom=nom, cree_le=t.maintenant(), **simples
         )
     )
+    for table, cle in ((t.etape, "etapes"), (t.niveau, "niveaux")):
+        for ordre, valeurs in enumerate(REGLAGES[cle]):
+            c.execute(table.insert().values(id=t.nouvel_id(), programme_id=ident, ordre=ordre, **valeurs))
+    c.execute(t.annee.insert(), [{"programme_id": ident, "nom": a} for a in REGLAGES["annees"]])
     return ident
+
+
+def reglages(c: sa.Connection, programme_id: str) -> dict:
+    p, e, n, a = t.programme.c, t.etape.c, t.niveau.c, t.annee.c
+    simples = c.execute(
+        sa.select(p.passages, p.sessions, p.bareme, p.lisa).where(p.id == programme_id)
+    ).mappings()
+    etapes = c.execute(sa.select(e.cle, e.nom).where(e.programme_id == programme_id).order_by(e.ordre))
+    niveaux = c.execute(
+        sa.select(n.cle, n.nom, n.couleur).where(n.programme_id == programme_id).order_by(n.ordre)
+    )
+    return dict(simples.one()) | {
+        "etapes": [dict(r) for r in etapes.mappings()],
+        "niveaux": [dict(r) for r in niveaux.mappings()],
+        "annees": list(c.scalars(sa.select(a.nom).where(a.programme_id == programme_id).order_by(a.nom))),
+    }
 
 
 def lister(c: sa.Connection, acteur: Acteur) -> list[dict]:
@@ -56,7 +77,7 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     """Le programme suivi par l'acteur, sans les éléments archivés."""
     acteur.exiger("programme:lire")
     p = t.programme.c
-    entete = c.execute(sa.select(p.id, p.nom, p.reglages).where(p.id == acteur.programme_id)).first()
+    entete = c.execute(sa.select(p.id, p.nom).where(p.id == acteur.programme_id)).first()
     if not entete:
         raise Introuvable("Aucun programme n'est rattaché à ce compte.")
 
@@ -65,7 +86,8 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     for ligne_id, nom in c.execute(
         sa.select(lc.ligne_id, t.college.c.nom)
         .join(t.college, t.college.c.id == lc.college_id)
-        .where(lc.programme_id == entete.id)
+        .join(t.ligne, t.ligne.c.id == lc.ligne_id)
+        .where(t.ligne.c.programme_id == entete.id)
         .order_by(lc.ligne_id, lc.rang)
     ):
         colleges[ligne_id].append(nom)
@@ -106,4 +128,4 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
             .order_by(s.ordre, s.code)
         )
     ]
-    return {"id": entete.id, "nom": entete.nom, "reglages": entete.reglages, "semestres": semestres}
+    return {"id": entete.id, "nom": entete.nom, "reglages": reglages(c, entete.id), "semestres": semestres}

@@ -1,5 +1,6 @@
 import { envoyer, lire } from '../api.js';
 import { el, remplir } from '../dom.js';
+import { oublier } from '../suivi.js';
 
 const nommer = i => `${i.numero ?? '–'} ${i.libelle}`;
 const compte = (n, un, plusieurs) => n > 0 && el('li', {}, `${n} ${n > 1 ? plusieurs : un}`);
@@ -27,6 +28,7 @@ export async function carteImport() {
     bouton.disabled = true;
     try {
       const r = await envoyer(`${chemin()}/import`, { fichier, rattachements, ecraser, empreinte });
+      oublier();
       rapport.replaceChildren(el('p', { class: 'message', role: 'status' }, `Import terminé : ${r.items} items.`));
     } catch (e) { erreur(e); }
   }
@@ -73,7 +75,7 @@ export async function carteImport() {
     await simuler();
   } });
   return el('section', { class: 'carte' }, el('h2', {}, 'Importer un programme'),
-    el('p', { class: 'doux' }, 'Rien ne change avant que vous ayez relu le résultat.'),
+    el('p', { class: 'doux' }, 'Rien ne change avant que tu aies relu le résultat.'),
     el('div', { class: 'rangee' }, programmes.length > 1 && cible,
       el('button', { class: 'second', onclick: () => choisir.click() }, 'Choisir un fichier'), choisir),
     rapport);

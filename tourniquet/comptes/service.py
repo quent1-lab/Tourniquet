@@ -22,7 +22,7 @@ ESSAIS_LIBRES = 5  # par compte et par adresse, avant un délai qui double
 ESSAIS_PAR_ADRESSE = 60
 ATTENTE_MAX = 900
 
-LIEN_INVALIDE = "Ce lien n'est plus valable. Demandez-en un nouveau."
+LIEN_INVALIDE = "Ce lien n'est plus valable. Demande-en un nouveau."
 
 
 def normaliser_email(email: str) -> str:
@@ -77,7 +77,7 @@ def _controler_essais(c, compte: str, adresse: str) -> None:
             delai = min(30 * 2 ** min(nombre - libres, 10), ATTENTE_MAX)
             reste = (dernier + timedelta(seconds=delai) - maintenant).total_seconds()
             if reste > 0:
-                raise TropDeTentatives("Trop d'essais. Réessayez dans quelques minutes.", int(reste) + 1)
+                raise TropDeTentatives("Trop d'essais. Réessaie dans quelques minutes.", int(reste) + 1)
     c.execute(t.tentative.insert(), [{"cle": compte, "le": maintenant}, {"cle": adresse, "le": maintenant}])
 
 
@@ -135,7 +135,7 @@ def connecter(moteur: sa.Engine, email: str, mot_de_passe: str, ip: str) -> str:
 
 def lire_session(c, jeton: str | None) -> tuple[Acteur, dict]:
     if not jeton:
-        raise NonConnecte("Connectez-vous pour continuer.")
+        raise NonConnecte("Connecte-toi pour continuer.")
     u, s = t.utilisateur.c, t.session.c
     r = c.execute(
         sa.select(u.id, u.email, u.nom, u.role, u.programme_id)
@@ -143,7 +143,7 @@ def lire_session(c, jeton: str | None) -> tuple[Acteur, dict]:
         .where(s.empreinte == secrets.empreinte(jeton), s.expire_le > t.maintenant(), u.actif)
     ).first()
     if not r:
-        raise NonConnecte("Connectez-vous pour continuer.")
+        raise NonConnecte("Connecte-toi pour continuer.")
     return Acteur(r.id, r.role, r.programme_id), {"nom": r.nom, "email": r.email, "role": r.role}
 
 
@@ -206,14 +206,16 @@ def lien_mot_de_passe(c, acteur: Acteur, email: str) -> str:
     if not ident:
         raise Introuvable("Aucun compte n'utilise cette adresse.")
     c.execute(t.lien_acces.delete().where(t.lien_acces.c.utilisateur_id == ident))
-    return _creer_lien(c, DUREE_MOT_DE_PASSE, type="mot_de_passe", email=email, utilisateur_id=ident)
+    return _creer_lien(c, DUREE_MOT_DE_PASSE, type="mot_de_passe", utilisateur_id=ident)
 
 
 def consulter_lien(c, jeton: str) -> dict:
     """Ce que le lien permet, sans le consommer."""
     li = t.lien_acces.c
     r = c.execute(
-        sa.select(li.type, li.email).where(
+        sa.select(li.type, sa.func.coalesce(li.email, t.utilisateur.c.email).label("email"))
+        .outerjoin(t.utilisateur, t.utilisateur.c.id == li.utilisateur_id)
+        .where(
             li.empreinte == secrets.empreinte(jeton), li.utilise_le.is_(None), li.expire_le > t.maintenant()
         )
     ).first()

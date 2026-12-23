@@ -1,3 +1,6 @@
+import sqlite3
+from datetime import UTC, datetime, timedelta
+
 import pytest
 import sqlalchemy as sa
 from alembic.autogenerate import compare_metadata
@@ -9,6 +12,7 @@ from tourniquet import base, sauvegarde
 from tourniquet.base import schema as t
 from tourniquet.comptes import service as comptes
 from tourniquet.erreurs import Conflit, Invalide
+from tourniquet.programme import service as programmes
 
 propre_a_sqlite = pytest.mark.skipif(bool(AUTRE_BASE), reason="propre à SQLite")
 
@@ -119,7 +123,7 @@ def test_rotation_par_motif(moteur, config):
     for _ in range(4):
         sauvegarde.sauvegarder(config, garder=2)
     noms = [f.name for f in config.sauvegardes.iterdir()]
-    assert len([n for n in noms if n.endswith("-auto.db")]) == 2
+    assert len([n for n in noms if n.endswith("-manuelle.db")]) == 2
     assert len([n for n in noms if n.endswith("-avant-migration.db")]) == 1
 
 
@@ -130,3 +134,101 @@ def test_mise_a_jour(config):
     assert base.version_actuelle(m) == base.version_attendue()
     m.dispose()
     assert sauvegarde.mettre_a_jour(config) is None and not config.sauvegardes.exists()
+
+
+@propre_a_sqlite
+def test_migration_0002_garde_les_donnees(config):
+    """Une base du lot 1 remplie : deux programmes, un collège en double, un compte, une invitation."""
+    import json
+
+    base.migrer(config.url_base, "0001")
+    m = base.creer_moteur(config.url_base)
+    le = "2026-01-01 00:00:00.000000"
+    reglages = {
+        "passages": 5,
+        "sessions": 2,
+        "bareme": 20,
+        "lisa": "https://x/",
+        "annees": ["2024-2025"],
+        "etapes": [{"cle": "fiche", "nom": "Ma fiche"}, {"cle": "qcm", "nom": "QCM"}],
+        "niveaux": [{"cle": "a_revoir", "nom": "À revoir"}, {"cle": "acquis", "nom": "Acquis"}],
+    }
+    with base.ecriture(m) as c:
+
+        def ajouter(table, *valeurs):
+            c.exec_driver_sql(f"INSERT INTO {table} VALUES ({','.join('?' * len(valeurs))})", valeurs)
+
+        ajouter("faculte", "f", "F")
+        for p in ("p1", "p2"):
+            ajouter("programme", p, "f", p, json.dumps(reglages), le)
+            ajouter("semestre", f"s{p}", p, "s", "S", 1, "{}", None)
+            ajouter("module", f"m{p}", p, f"s{p}", "M01", 1, "M", 1, 0, "base", "{}", None)
+            ajouter("ligne", f"l{p}", p, f"m{p}", "c", 1, 1, "Item", None, None, "{}", None)
+            ajouter("college", f"c{p}", p, "Pédiatrie")
+            ajouter("ligne_college", f"l{p}", f"c{p}", p, 0)
+        ajouter("utilisateur", "u", "a@b.fr", "A", "x", "admin", "p1", 1, le)
+        ajouter("session", "e", "u", le, le)
+        ajouter("lien_acces", "i", "invitation", "z@b.fr", "membre", "p1", None, le, le, None)
+        ajouter("lien_acces", "j", "mot_de_passe", "a@b.fr", None, None, "u", le, le, None)
+    m.dispose()
+    base.migrer(config.url_base)
+    m = base.creer_moteur(config.url_base)
+    with base.lecture(m) as c:
+        assert compare_metadata(MigrationContext.configure(c), t.metadata) == []
+        noms = sa.select(t.ligne_college.c.ligne_id, t.college.c.nom).join(t.college)
+        assert sorted(c.execute(noms).all()) == [("lp1", "Pédiatrie"), ("lp2", "Pédiatrie")]
+        assert c.scalar(sa.select(sa.func.count()).select_from(t.college)) == 1
+        p = programmes.reglages(c, "p2")
+        assert (p["passages"], p["etapes"], p["annees"]) == (5, reglages["etapes"], reglages["annees"])
+        assert p["niveaux"][1] == {"cle": "acquis", "nom": "Acquis", "couleur": "#6fc29a"}
+        assert c.scalars(sa.select(t.session.c.utilisateur_id)).all() == ["u"]
+        assert c.scalars(sa.select(t.lien_acces.c.empreinte)).all() == ["i"]
+    m.dispose()
+
+
+@propre_a_sqlite
+def test_copie_continue_seulement_si_la_base_change(moteur, config, programme):
+    from contextlib import closing
+
+    copies = sauvegarde.Continue(config)
+
+    def nombre():
+        return len(list(config.sauvegardes.glob("*-continue.db")))
+
+    with closing(sqlite3.connect(config.dossier / "tourniquet.db")) as temoin:
+        copies._passer(temoin)
+        copies._passer(temoin)
+        assert nombre() == 1
+        with base.ecriture(moteur) as c:
+            c.execute(t.programme.update().values(nom="Autre nom"))
+        copies._passer(temoin)
+        assert nombre() == 2
+
+
+@propre_a_sqlite
+def test_copie_a_l_arret_du_site(moteur, config, admin):
+    from dataclasses import replace
+
+    from fastapi.testclient import TestClient
+
+    from tourniquet.web import creer_app
+
+    with TestClient(creer_app(replace(config, sauvegarde_minutes=60))):
+        with base.ecriture(moteur) as c:
+            c.execute(t.utilisateur.update().values(nom="Juste avant l'arrêt"))
+    derniere = max(config.sauvegardes.glob("*-continue.db"))
+    with sqlite3.connect(derniere) as b:
+        assert b.execute("SELECT nom FROM utilisateur").fetchone()[0] == "Juste avant l'arrêt"
+
+
+def test_tri_des_copies(tmp_path):
+    maintenant = datetime(2026, 6, 30, 12, tzinfo=UTC)
+    for heures in range(0, 24 * 40, 6):
+        (tmp_path / f"{maintenant - timedelta(hours=heures):%Y%m%dT%H%M%S%f}Z-continue.db").touch()
+    (tmp_path / "20200101T000000000000Z-manuelle.db").touch()
+    sauvegarde.trier(tmp_path, maintenant)
+    noms = sorted(f.name for f in tmp_path.glob("*-continue.db"))
+    assert len([n for n in noms if n >= "20260629T1201"]) == 4  # tout le dernier jour
+    jours = [n[:8] for n in noms if n < "20260629T12"]
+    assert len(jours) == len(set(jours)) == 29  # puis une par jour
+    assert (tmp_path / "20200101T000000000000Z-manuelle.db").exists()

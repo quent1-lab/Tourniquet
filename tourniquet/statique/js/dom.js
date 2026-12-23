@@ -17,19 +17,28 @@ export function remplir(parent, ...enfants) {
 }
 
 const TRACES = {
+  accueil: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   semestre: 'M4 6h16M4 12h16M4 18h10',
-  profil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8ZM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5',
+  items: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',
+  profil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
+  plus: 'M12 5v14M5 12h14',
+  note: 'M5 4h14v11l-5 5H5zM9 9h6M9 13h3',
+  croix: 'M6 6l12 12M18 6L6 18',
+  aller: 'M5 12h14M13 6l6 6-6 6',
 };
 
-export function icone(nom) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const trait = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  for (const [k, v] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
-    'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': true })) svg.setAttribute(k, v);
-  trait.setAttribute('d', TRACES[nom]);
-  svg.append(trait);
-  return svg;
+export function svg(nom, attributs = {}, ...enfants) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', nom);
+  for (const [cle, valeur] of Object.entries(attributs)) e.setAttribute(cle, valeur);
+  e.append(...enfants.flat().filter(Boolean));
+  return e;
 }
+
+export const icone = nom => svg('svg', { viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2,
+  'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' }, svg('path', { d: TRACES[nom] }));
+
+export const $ = (selecteur, dans = document) => dans.querySelector(selecteur);
+export const large = () => matchMedia('(min-width:1000px)').matches;
 
 /** Champ de saisie avec son étiquette. */
 export function champ(nom, etiquette, attributs = {}, aide = '') {

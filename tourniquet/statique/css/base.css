@@ -2,7 +2,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.4 var(--texte);-webkit-text-size-adjust:100%}
 h1,h2,h3,p{margin:0}
-h1,h2,h3{font-family:var(--titre);line-height:1.1;letter-spacing:-.01em}
+h1,h2,h3,.num,.gros{font-family:var(--titre);line-height:1.05;letter-spacing:-.01em}
 button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 a{color:inherit}
@@ -12,7 +12,9 @@ main:focus{outline:none}
 
 .haut{display:flex;align-items:center;gap:32px;padding:14px 32px;min-height:72px}
 .marque{font:800 24px/1 var(--titre);letter-spacing:-.02em}
-.nav{display:flex;gap:4px}
+.nav{display:flex;gap:4px;flex:1}
+.nav a:last-child{margin-left:auto}
+.nav span{max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
 .nav a{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:22px;font-weight:600;color:var(--doux);text-decoration:none}
 .nav svg{width:20px;height:20px}
 .nav [aria-current]{background:var(--encre);color:#fff}
@@ -31,7 +33,7 @@ main:focus{outline:none}
 .message:empty{display:none}
 .message.erreur{color:var(--erreur)}
 .doux{color:var(--doux);font-size:15px}
-select{height:44px;border:0;border-right:14px solid transparent;border-radius:22px;padding:0 14px;background:var(--surface);font-weight:700}
+.carte select{height:44px;border:0;border-right:14px solid transparent;border-radius:22px;padding:0 14px;background:var(--fond);font-weight:700}
 @media(hover:hover){.second:hover{background:var(--creux)}}
 
 @media(min-width:1000px){
@@ -43,7 +45,9 @@ select{height:44px;border:0;border-right:14px solid transparent;border-radius:22
 @media(max-width:999px){
   .haut{padding:14px 16px 6px;min-height:0}
   .nav{position:fixed;inset:auto 0 0;z-index:30;background:var(--surface);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:0}
-  .nav a{flex:1;flex-direction:column;gap:7px;height:50px;padding:6px 0 0;font-size:13px;line-height:1}
+  .nav a:last-child{margin-left:0}
+  .nav span{max-width:100%;line-height:1.1}
+  .nav a{flex:1 1 0;min-width:0;flex-direction:column;gap:7px;height:50px;padding:6px 0 0;font-size:13px;line-height:1}
   .nav [aria-current]{background:none;color:var(--encre)}
   .nav [aria-current] svg{background:var(--lilas1);box-shadow:0 0 0 5px var(--lilas1);border-radius:4px}
   .vue{padding:6px 12px 96px}

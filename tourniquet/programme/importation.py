@@ -81,7 +81,8 @@ def _etat(c: sa.Connection, programme_id: str) -> dict[str, dict[str, dict]]:
     for ligne_id, nom in c.execute(
         sa.select(lc.ligne_id, t.college.c.nom)
         .join(t.college, t.college.c.id == lc.college_id)
-        .where(lc.programme_id == programme_id)
+        .join(t.ligne, t.ligne.c.id == lc.ligne_id)
+        .where(t.ligne.c.programme_id == programme_id)
         .order_by(lc.ligne_id, lc.rang)
     ):
         colleges.setdefault(ligne_id, []).append(nom)
@@ -244,11 +245,7 @@ def appliquer(
     }
     _liberer_codes(c, programme_id, operations)
 
-    colleges = dict(
-        c.execute(
-            sa.select(t.college.c.nom, t.college.c.id).where(t.college.c.programme_id == programme_id)
-        ).all()
-    )
+    colleges = dict(c.execute(sa.select(t.college.c.nom, t.college.c.id)).all())
     for op in operations:
         table = tables[op.sorte]
         if not op.ecrire:
@@ -270,7 +267,7 @@ def appliquer(
         if op.sorte != "ligne":
             ids[op.sorte][op.code] = ident
         else:
-            _ecrire_colleges(c, programme_id, ident, noms, colleges)
+            _ecrire_colleges(c, ident, noms, colleges)
     for sorte, ident in a_archiver:
         table = tables[sorte]
         c.execute(table.update().where(table.c.id == ident).values(archive_le=maintenant))
@@ -291,14 +288,10 @@ def _liberer_codes(c: sa.Connection, programme_id: str, operations: list[_Operat
             c.execute(t.ligne.update().where(li.id == occupant).values(code_import=f"ancien:{occupant}"))
 
 
-def _ecrire_colleges(c, programme_id: str, ligne_id: str, noms: list[str], connus: dict[str, str]) -> None:
+def _ecrire_colleges(c, ligne_id: str, noms: list[str], connus: dict[str, str]) -> None:
     c.execute(t.ligne_college.delete().where(t.ligne_college.c.ligne_id == ligne_id))
     for rang, nom in enumerate(noms):
         if nom not in connus:
             connus[nom] = t.nouvel_id()
-            c.execute(t.college.insert().values(id=connus[nom], programme_id=programme_id, nom=nom))
-        c.execute(
-            t.ligne_college.insert().values(
-                ligne_id=ligne_id, college_id=connus[nom], programme_id=programme_id, rang=rang
-            )
-        )
+            c.execute(t.college.insert().values(id=connus[nom], nom=nom))
+        c.execute(t.ligne_college.insert().values(ligne_id=ligne_id, college_id=connus[nom], rang=rang))

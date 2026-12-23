@@ -1,0 +1,85 @@
+// Ce que l'utilisateur change. L'écran suit tout de suite ; le serveur reçoit les changements un par un, dans
+// l'ordre. S'il en refuse un, l'écran revient en arrière et le dit.
+import { envoyer, remplacer, supprimer } from './api.js';
+import { barre } from './composants/barre.js';
+import { aujourdhui, cleSession, memoire, notes } from './suivi.js';
+
+let file = Promise.resolve();
+export const enAttente = () => file;
+
+function enregistrer(appel, revenir) {
+  file = file.then(appel).catch(erreur => {
+    revenir();
+    dispatchEvent(new Event('redessiner'));
+    barre(`Pas enregistré. ${erreur.message}`);
+  });
+}
+
+const chemin = i => `/suivi/items/${i.id}`;
+
+export function valider(i, etape) {
+  const jour = aujourdhui();
+  const avant = memoire.dernier;
+  const passage = i.faits[etape].push(jour);
+  memoire.dernier = i;
+  enregistrer(() => envoyer(`${chemin(i)}/etapes/${etape}`, { passage, date: jour }),
+    () => { i.faits[etape].length = Math.min(i.faits[etape].length, passage - 1); memoire.dernier = avant; });
+}
+
+export function retirer(i, etape) {
+  const passage = i.faits[etape].length;
+  const jour = i.faits[etape].pop();
+  enregistrer(() => supprimer(`${chemin(i)}/etapes/${etape}/${passage}`), () => { i.faits[etape][passage - 1] = jour; });
+}
+
+export function dater(i, etape, passage, jour) {
+  const avant = i.faits[etape][passage - 1];
+  i.faits[etape][passage - 1] = jour;
+  enregistrer(() => remplacer(`${chemin(i)}/etapes/${etape}/${passage}`, { date: jour }),
+    () => { i.faits[etape][passage - 1] = avant; });
+}
+
+export function evaluer(i, niveau) {
+  const avant = i.niveau;
+  i.niveau = niveau;
+  enregistrer(() => remplacer(`${chemin(i)}/maitrise`, { niveau }), () => { i.niveau = avant; });
+}
+
+/** La remarque s'enregistre quand la frappe s'arrête, ou dès qu'on quitte le champ. */
+export function remarquer(i, avant) {
+  const texte = i.remarque.trim();
+  enregistrer(() => remplacer(`${chemin(i)}/remarque`, { texte }), () => { i.remarque = avant; });
+}
+
+export function noterAnnale(m, annee, session, note) {
+  const liste = (m.annales[cleSession(annee, session)] ??= []);
+  const n = { note };
+  liste.push(n);
+  enregistrer(async () => { n.id = (await envoyer('/suivi/annales', { module: m.id, annee, session, note })).id; },
+    () => { liste.splice(liste.indexOf(n), 1); });
+}
+
+/** Retire un élément d'une liste ; rend la fonction qui l'y remet, à la même place. */
+function retirerDe(liste, n, base) {
+  const place = liste.indexOf(n);
+  const remettre = () => { liste.splice(place, 0, n); };
+  const oter = () => { liste.splice(liste.indexOf(n), 1); };
+  oter();
+  enregistrer(() => supprimer(`${base}/${n.id}`), remettre);
+  return () => { remettre(); enregistrer(() => envoyer(`${base}/${n.id}/retablir`), oter); };
+}
+
+export const retirerAnnale = (liste, n) => retirerDe(liste, n, '/suivi/annales');
+export const retirerNote = n => retirerDe(notes, n, '/suivi/notes');
+
+export function ajouterNote(texte) {
+  const n = { texte, cree_le: new Date().toISOString() };
+  notes.unshift(n);
+  enregistrer(async () => { n.id = (await envoyer('/suivi/notes', { texte })).id; }, () => { notes.splice(notes.indexOf(n), 1); });
+}
+
+export function modifierNote(n, texte) {
+  const avant = n.texte;
+  n.texte = texte;
+  enregistrer(() => remplacer(`/suivi/notes/${n.id}`, { texte }), () => { n.texte = avant; });
+}

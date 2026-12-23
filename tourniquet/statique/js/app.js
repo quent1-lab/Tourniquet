@@ -1,35 +1,63 @@
+import { enAttente } from './actions.js';
 import { lire, quandDeconnecte } from './api.js';
-import { el, icone } from './dom.js';
+import { fermerBarre } from './composants/barre.js';
+import { detailOuvert } from './composants/detail.js';
+import { $, el, icone } from './dom.js';
+import * as accueil from './pages/accueil.js';
 import * as connexion from './pages/connexion.js';
+import * as items from './pages/items.js';
 import * as lien from './pages/lien.js';
 import * as profil from './pages/profil.js';
 import * as semestre from './pages/semestre.js';
+import * as suivi from './suivi.js';
 
-// Une page : { titre, dessiner(contexte) → élément }. En ajouter une se fait ici.
-const PAGES = { semestre, profil };
-const vue = document.querySelector('#vue');
-const nav = document.querySelector('.nav');
+// Une page : { titre, dessiner(contexte) → élément, suivi : a besoin du programme }. En ajouter une se fait ici.
+const PAGES = { accueil, semestre, items, profil };
+const RELIRE = 60_000; // au retour sur l'onglet, délai avant de relire ce qu'un autre appareil a pu changer
+const vue = $('#vue');
+const nav = $('.nav');
 let etat = null;
 let passage = 0;
 
-const pageDemandee = () => PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'semestre';
+const demandee = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'accueil');
+const erreurVue = erreur => el('p', { class: 'message erreur', role: 'alert' }, erreur.message);
 
-async function afficher(page, nom = '') {
-  const numero = ++passage;
-  nav.hidden = !nom;
-  nav.replaceChildren(...Object.entries(PAGES).map(([cle, p]) =>
-    el('a', { href: `#${cle}`, 'aria-current': cle === nom && 'page' }, icone(cle), p.titre)));
-  let contenu;
-  try {
-    contenu = await page.dessiner({ etat, demarrer });
-  } catch (erreur) {
-    contenu = el('p', { class: 'message erreur', role: 'alert' }, erreur.message);
-  }
-  if (numero !== passage) return; // une autre page a été demandée entre-temps
-  document.title = `${page.titre} · Tourniquet`;
-  vue.replaceChildren(contenu);
-  vue.scrollTop = 0;
+function menu(courante) {
+  nav.hidden = !courante;
+  if (!courante) return;
+  const prenom = etat.compte.nom.split(' ')[0];
+  nav.replaceChildren(...Object.entries(PAGES).map(([cle, p]) => el('a',
+    { href: `#${cle}`, 'aria-current': cle === courante && 'page', 'aria-label': cle === 'profil' && `Profil de ${prenom}` },
+    icone(cle), el('span', {}, cle === 'profil' ? prenom : p.titre))));
 }
+
+async function contenu(page) {
+  try {
+    if (page.suivi && !suivi.R) await suivi.charger();
+    if (page.suivi && !suivi.modules.some(m => m.items.length)) {
+      return el('div', { class: 'entree carte' }, el('h1', {}, 'Programme vide'),
+        el('p', { class: 'doux' }, 'Il se remplit depuis le profil d’un compte d’administration.'));
+    }
+    return await page.dessiner({ etat, demarrer });
+  } catch (erreur) {
+    return erreurVue(erreur);
+  }
+}
+
+async function afficher(page, nom = '', { garder = false } = {}) {
+  const numero = ++passage;
+  const nouveau = await contenu(page);
+  if (numero !== passage) return; // une autre page a été demandée entre-temps
+  const defile = garder && [...vue.querySelectorAll('.defile')].map(d => d.scrollTop);
+  menu(nom);
+  document.title = `${page.titre} · Tourniquet`;
+  vue.replaceChildren(nouveau);
+  if (defile) vue.querySelectorAll('.defile').forEach((d, i) => { d.scrollTop = defile[i] ?? 0; });
+  else { scrollTo(0, 0); vue.scrollTop = 0; }
+  if (!garder) { vue.style.animation = 'none'; void vue.offsetWidth; vue.style.animation = ''; }
+}
+
+const montrer = options => afficher(PAGES[demandee()], demandee(), options);
 
 export async function demarrer() {
   // Le jeton d'un lien reçu quitte aussitôt la barre d'adresse et l'historique.
@@ -41,16 +69,29 @@ export async function demarrer() {
   try {
     etat = await lire('/etat');
   } catch (erreur) {
-    vue.replaceChildren(el('p', { class: 'message erreur', role: 'alert' }, erreur.message));
+    vue.replaceChildren(erreurVue(erreur));
     return;
   }
-  if (!etat.compte) return afficher(connexion);
-  return afficher(PAGES[pageDemandee()], pageDemandee());
+  suivi.oublier();
+  fermerBarre();
+  return etat.compte ? montrer() : afficher(connexion);
 }
 
 quandDeconnecte(demarrer);
 addEventListener('hashchange', () => {
   if (location.hash.startsWith('#lien=') || !etat?.compte) demarrer();
-  else afficher(PAGES[pageDemandee()], pageDemandee());
+  else { fermerBarre(); montrer(); }
+});
+addEventListener('redessiner', () => { if (etat?.compte) montrer({ garder: true }); });
+matchMedia('(min-width:1000px)').addEventListener('change', () => { if (etat?.compte) montrer(); });
+
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden || !etat?.compte || !suivi.R || Date.now() - suivi.memoire.lu < RELIRE) return;
+  await enAttente();
+  const occupe = () => detailOuvert() || document.activeElement?.matches('input,textarea,select');
+  if (occupe()) return;
+  try {
+    if (await suivi.charger()) montrer({ garder: true });
+  } catch { /* hors ligne : l'écran garde ce qu'il sait */ }
 });
 demarrer();
