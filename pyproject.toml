@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=75"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tourniquet"
+description = "Suivi des révisions de médecine, item par item"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"
+dynamic = ["version"]
+dependencies = [
+  "fastapi>=0.168,<1",
+  "uvicorn>=0.58,<1",
+  "sqlalchemy>=2.1,<2.2",
+  "alembic>=1.20,<2",
+  "argon2-cffi>=25.1,<26",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=9", "httpx>=0.29", "ruff>=0.17"]
+postgresql = ["psycopg[binary]>=3.2"]
+
+[project.scripts]
+tourniquet = "tourniquet.cli:principal"
+
+[tool.setuptools.dynamic]
+version = { attr = "tourniquet.__version__" }
+
+[tool.setuptools.packages.find]
+include = ["tourniquet*"]
+
+[tool.setuptools.package-data]
+tourniquet = ["statique/**/*", "base/migrations/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S"]

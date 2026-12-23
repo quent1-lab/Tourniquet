@@ -1,0 +1,52 @@
+/* Éléments et composants partagés par toutes les pages. */
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--encre);font:16px/1.4 var(--texte);-webkit-text-size-adjust:100%}
+h1,h2,h3,p{margin:0}
+h1,h2,h3{font-family:var(--titre);line-height:1.1;letter-spacing:-.01em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+a{color:inherit}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--lilas4);outline-offset:2px}
+main:focus{outline:none}
+
+.haut{display:flex;align-items:center;gap:32px;padding:14px 32px;min-height:72px}
+.marque{font:800 24px/1 var(--titre);letter-spacing:-.02em}
+.nav{display:flex;gap:4px}
+.nav a{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:22px;font-weight:600;color:var(--doux);text-decoration:none}
+.nav svg{width:20px;height:20px}
+.nav [aria-current]{background:var(--encre);color:#fff}
+.vue{padding:8px 32px 60px;max-width:1480px;margin:auto}
+
+.carte{background:var(--surface);border-radius:28px;padding:26px 28px}
+.carte h2{font-size:24px;margin-bottom:14px}
+.champ{display:block;margin-bottom:14px;font-weight:600}
+.champ input{display:block;width:100%;height:48px;margin-top:6px;border:0;border-radius:14px;padding:0 14px;background:var(--fond);font-weight:400}
+.champ small{display:block;margin-top:5px;font-weight:400;font-size:14px;color:var(--doux)}
+.principal{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 22px;border-radius:24px;background:var(--encre);color:#fff;font-weight:700;transition:scale .1s}
+.principal:active{scale:.98}
+.principal:disabled{background:#2a1f4733;color:var(--encre);cursor:default}
+.second{min-height:44px;padding:0 18px;border-radius:22px;background:var(--fond);font-weight:600;display:inline-flex;align-items:center;text-decoration:none}
+.message{margin:0 0 14px;font-weight:600}
+.message:empty{display:none}
+.message.erreur{color:var(--erreur)}
+.doux{color:var(--doux);font-size:15px}
+select{height:44px;border:0;border-right:14px solid transparent;border-radius:22px;padding:0 14px;background:var(--surface);font-weight:700}
+@media(hover:hover){.second:hover{background:var(--creux)}}
+
+@media(min-width:1000px){
+  html{overflow:clip}
+  body{height:100dvh;overflow:hidden;display:flex;flex-direction:column}
+  .haut{flex:none}
+  .vue{flex:1;min-height:0;width:100%;padding-bottom:0;overflow-y:auto}
+}
+@media(max-width:999px){
+  .haut{padding:14px 16px 6px;min-height:0}
+  .nav{position:fixed;inset:auto 0 0;z-index:30;background:var(--surface);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:0}
+  .nav a{flex:1;flex-direction:column;gap:7px;height:50px;padding:6px 0 0;font-size:13px;line-height:1}
+  .nav [aria-current]{background:none;color:var(--encre)}
+  .nav [aria-current] svg{background:var(--lilas1);box-shadow:0 0 0 5px var(--lilas1);border-radius:4px}
+  .vue{padding:6px 12px 96px}
+  .carte{border-radius:24px;padding:20px 18px}
+}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

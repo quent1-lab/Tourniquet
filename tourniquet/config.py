@@ -1,0 +1,45 @@
+"""Réglages du serveur, lus dans l'environnement (préfixe TOURNIQUET_)."""
+
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Config:
+    dossier: Path = Path("donnees")
+    base: str = ""  # adresse SQLAlchemy ; vide : fichier SQLite dans le dossier
+    adresse: str = "http://localhost:8000"  # adresse publique, sans barre finale
+    source: str = (
+        "https://github.com/quent1-lab/tourniquet"  # code source offert aux utilisateurs (AGPL, art. 13)
+    )
+    proxys: frozenset[str] = field(default_factory=frozenset)  # seuls hôtes crus sur X-Forwarded-For
+
+    @property
+    def url_base(self) -> str:
+        return self.base or f"sqlite:///{self.dossier / 'tourniquet.db'}"
+
+    @property
+    def https(self) -> bool:
+        return self.adresse.startswith("https://")
+
+    @property
+    def sauvegardes(self) -> Path:
+        return self.dossier / "sauvegardes"
+
+    @property
+    def supprimes(self) -> Path:
+        """Identifiants des comptes supprimés, hors de la base pour survivre à une restauration."""
+        return self.dossier / "comptes-supprimes.txt"
+
+
+def lire_config() -> Config:
+    e = os.environ
+    defaut = Config()
+    return Config(
+        dossier=Path(e.get("TOURNIQUET_DOSSIER", defaut.dossier)),
+        base=e.get("TOURNIQUET_BASE", ""),
+        adresse=e.get("TOURNIQUET_ADRESSE", defaut.adresse).rstrip("/"),
+        source=e.get("TOURNIQUET_SOURCE", defaut.source),
+        proxys=frozenset(p.strip() for p in e.get("TOURNIQUET_PROXYS", "").split(",") if p.strip()),
+    )

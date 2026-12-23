@@ -1,0 +1,104 @@
+{
+  "programme": "Programme fictif",
+  "version": 1,
+  "semestres": [
+    {
+      "nom": "Année 1 S1",
+      "ordre": 1,
+      "modules": [
+        {
+          "numero": 1,
+          "nom": "Module 1",
+          "items": [
+            {
+              "id": "M01-901-1",
+              "ordre": 1,
+              "numero": 901,
+              "libelle": "Tenir un planning de révision",
+              "college": "Organisation",
+              "autres_colleges": [
+                "Sommeil"
+              ],
+              "lien_lisa": null
+            },
+            {
+              "id": "M01-902-1",
+              "ordre": 2,
+              "numero": 902,
+              "libelle": "Relire une fiche sans s'endormir",
+              "college": "Sommeil",
+              "autres_colleges": [],
+              "lien_lisa": "https://livret.uness.fr/lisa/Exemple_de_fiche"
+            },
+            {
+              "id": "M01-903-1",
+              "ordre": 3,
+              "numero": 903,
+              "libelle": "Choisir un café buvable",
+              "college": "Vie pratique",
+              "autres_colleges": [],
+              "lien_lisa": null
+            }
+          ]
+        },
+        {
+          "numero": 2,
+          "nom": "Module 2",
+          "items": [
+            {
+              "id": "M02-901-1",
+              "ordre": 1,
+              "numero": 901,
+              "libelle": "Tenir un planning de révision, en retard",
+              "college": "Organisation",
+              "autres_colleges": [],
+              "lien_lisa": null
+            },
+            {
+              "id": "M02-X-1",
+              "ordre": 2,
+              "numero": null,
+              "libelle": "Item sans numéro national",
+              "college": null,
+              "autres_colleges": [],
+              "lien_lisa": null
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "nom": "Année 1 S2",
+      "ordre": 2,
+      "modules": [
+        {
+          "numero": 3,
+          "nom": "Module 3",
+          "items": [
+            {
+              "id": "M03-904-1",
+              "ordre": 1,
+              "numero": 904,
+              "libelle": "Retrouver ses clés : à la maison",
+              "college": "Vie pratique",
+              "autres_colleges": [],
+              "lien_lisa": null
+            },
+            {
+              "id": "M03-904-2",
+              "ordre": 2,
+              "numero": 904,
+              "libelle": "Retrouver ses clés : en stage",
+              "college": "Vie pratique",
+              "autres_colleges": [
+                "Organisation"
+              ],
+              "lien_lisa": null,
+              "note_import": "Même numéro, deux intitulés"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

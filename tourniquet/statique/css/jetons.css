@@ -1,0 +1,30 @@
+/* Couleurs, rayons et mouvements : le seul endroit où ces valeurs sont écrites. */
+@font-face{font-family:Gabarito;src:url(../polices/gabarito.woff2);font-weight:400 900;font-display:swap}
+@font-face{font-family:Figtree;src:url(../polices/figtree.woff2);font-weight:300 900;font-display:swap}
+
+:root{
+  --encre:#2a1f47;--doux:#61577d;--fond:#f4f0fb;--surface:#fff;--creux:#ebe6f5;--trait:#a195bf;
+  --lilas1:#e3d4fb;--lilas2:#cbb2f5;--lilas4:#6343b3;
+  --note:#ffe48a;--message:#e0ecf8;
+  --revoir:#f2937e;--moyen:#f0c25c;--acquis:#6fc29a;--erreur:#a3283a;
+  --r:16px;--sortie:cubic-bezier(.2,.8,.2,1);
+  --titre:Gabarito,system-ui,sans-serif;--texte:Figtree,system-ui,sans-serif;
+}
+
+/* Couleur d'un module : sa teinte (--mh) et son ton viennent de la base.
+   t1 à t4 : surfaces ; t1f à t4f : jauges et courbes ; fin : item terminé. */
+.pm{
+  --t1:oklch(.9 .055 var(--mh));--t2:oklch(.83 .085 var(--mh));--t3:oklch(.73 .115 var(--mh));--t4:oklch(.52 .1 var(--mh));--sur4:#fff;
+  --t1f:oklch(.81 .09 var(--mh));--t2f:oklch(.72 .11 var(--mh));--t3f:oklch(.62 .115 var(--mh));--t4f:var(--t4);
+  --fin:var(--t4);--surfin:#fff;
+}
+.pm[data-ton=pastel]{
+  --t1:oklch(.94 .035 var(--mh));--t2:oklch(.9 .055 var(--mh));--t3:oklch(.85 .075 var(--mh));--t4:oklch(.78 .095 var(--mh));--sur4:var(--encre);
+  --t1f:oklch(.86 .07 var(--mh));--t2f:oklch(.8 .09 var(--mh));--t3f:oklch(.73 .105 var(--mh));--t4f:oklch(.65 .115 var(--mh));
+  --fin:var(--t3);--surfin:var(--encre);
+}
+.pm[data-ton=soutenu]{
+  --t1:oklch(.925 .045 var(--mh));--t2:oklch(.88 .07 var(--mh));--t3:oklch(.82 .095 var(--mh));--t4:oklch(.74 .115 var(--mh));--sur4:var(--encre);
+  --t1f:oklch(.81 .1 var(--mh));--t2f:oklch(.73 .125 var(--mh));--t3f:oklch(.64 .14 var(--mh));--t4f:oklch(.55 .145 var(--mh));
+  --fin:var(--t2);--surfin:var(--encre);
+}
