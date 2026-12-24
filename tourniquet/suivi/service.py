@@ -343,7 +343,8 @@ def remarquer(c, acteur: Acteur, ligne_id: str, texte: str) -> None:
 # --- Notes d'annales et bloc-notes : retirées, elles se rétablissent à leur place pendant un jour. ---
 
 
-def _marquer(c, acteur: Acteur, table: sa.Table, ident: int, retiree: bool) -> None:
+def marquer(c, acteur: Acteur, table: sa.Table, ident: int, retiree: bool) -> None:
+    """Retire ou rétablit une ligne personnelle ; celles retirées depuis plus d'un jour s'effacent."""
     acteur.exiger(ECRIRE)
     x = table.c
     c.execute(
@@ -357,7 +358,7 @@ def _marquer(c, acteur: Acteur, table: sa.Table, ident: int, retiree: bool) -> N
         .values(supprime_le=t.maintenant() if retiree else None)
     )
     if not fait.rowcount and not retiree:
-        raise Introuvable("Cette note n'existe plus.")
+        raise Introuvable("Il n'y a plus rien à rétablir.")
 
 
 def noter_annale(c, acteur: Acteur, module_id: str, annee: str, session: int, note: float) -> int:
@@ -391,7 +392,7 @@ def noter_annale(c, acteur: Acteur, module_id: str, annee: str, session: int, no
 
 
 def retirer_annale(c, acteur: Acteur, ident: int, retiree: bool = True) -> None:
-    _marquer(c, acteur, t.note_annale, ident, retiree)
+    marquer(c, acteur, t.note_annale, ident, retiree)
 
 
 def _notes(c, utilisateur_id: str) -> list[dict]:
@@ -432,4 +433,4 @@ def ecrire_note(c, acteur: Acteur, texte: str, ident: int | None = None) -> int:
 
 
 def retirer_note(c, acteur: Acteur, ident: int, retiree: bool = True) -> None:
-    _marquer(c, acteur, t.bloc_note, ident, retiree)
+    marquer(c, acteur, t.bloc_note, ident, retiree)

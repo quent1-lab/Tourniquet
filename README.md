@@ -35,6 +35,14 @@ Un compte d'administration trouve deux cartes de plus au bas de sa page Profil. 
 
 La seconde concerne le programme. Un item se corrige depuis son détail : numéro, intitulé, module, collèges, fiche LISA. On peut en ajouter, en retirer, en remettre. Tout cela vaut aussitôt pour tout le monde et résiste aux imports suivants, qui signalent les différences avec le fichier sans les écraser, sauf si on le demande.
 
+## Planning
+
+Chacun indique ses partiels, avec une date et le nombre de tours visé pour chaque module, puis ses stages, ses vacances et ses semaines de révision. Tourniquet répartit ce qui reste jusqu'à la veille du partiel : une semaine de stage compte pour moitié, les vacances pour rien, sauf si l'on en décide autrement. Un item compte une fois toutes les étapes du tour faites.
+
+L'objectif vaut pour la semaine. Le calendrier montre aussi une part par jour, à titre indicatif, à côté de ce qui a vraiment été fait. Une semaine manquée ne s'affiche pas comme un retard, elle s'étale sur les suivantes. Après deux semaines, le site connaît le rythme réel de la personne ; si le planning demande nettement plus, ou dépasse le maximum qu'elle s'est fixé, il propose de viser un tour de moins sur un module.
+
+Les tours sans date, indiqués à la première connexion, réduisent ce qui reste à faire mais n'entrent pas dans ce rythme. Le planning ne dit pas quand revoir un item pour ne pas l'oublier.
+
 ## Ce que chacun règle pour soi
 
 Depuis la page Profil, chacun choisit son nombre de tours, les étapes et les années d'annales qu'il suit, le semestre montré à l'ouverture et l'un des cinq styles de couleur, dont un sombre. Masquer une étape ou un tour n'efface rien. La base n'enregistre que les écarts aux valeurs du programme : si celui-ci change, les autres réglages suivent.

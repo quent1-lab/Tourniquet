@@ -1,0 +1,183 @@
+// Ce qu'il reste à faire d'ici les partiels, réparti par semaine. Tout se calcule, rien ne s'enregistre ni ne s'affiche ici.
+// Un jour est une chaîne « 2027-02-05 » : elles se comparent telles quelles.
+import { aujourdhui, avancement, fragile, memoire, modules, planning, R, semestres, tours } from './suivi.js';
+
+const REEL_JOURS = 14; // jours passés à un rythme avant d'en donner la moyenne
+const REEL_RECUL = 84; // elle ne regarde pas plus loin
+const REEL_MARGE = 1.15; // au-delà, le planning demande nettement plus que d'habitude
+const SEMAINE = 7;
+
+// --- Jours ---
+const midi = jour => new Date(`${jour}T12:00Z`);
+export const plus = (jour, n) => { const d = midi(jour); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+export const ecart = (a, b) => Math.round((midi(b) - midi(a)) / 864e5);
+export const lundi = jour => plus(jour, -((midi(jour).getUTCDay() + 6) % 7));
+export const semaineDe = l => Array.from({ length: SEMAINE }, (_, i) => plus(l, i));
+export const dire = (jour, options = { day: 'numeric', month: 'long' }) => midi(jour).toLocaleDateString('fr-FR', { ...options, timeZone: 'UTC' });
+
+// --- Rythme ---
+export const rythme = cle => planning.rythmes.find(r => r.cle === cle);
+const normal = () => rythme('normal');
+export const periodeDe = jour => planning.periodes.findLast(p => p.debut <= jour && jour <= p.fin);
+const rythmeDe = jour => rythme(periodeDe(jour)?.rythme) ?? normal();
+const poids = jour => rythmeDe(jour).items / normal().items;
+const somme = (liste, f) => liste.reduce((s, x) => s + f(x), 0);
+
+// --- Partiels ---
+export const aVenir = () => planning.partiels.filter(p => p.jour > aujourdhui()).sort((a, b) => a.jour.localeCompare(b.jour));
+/** Le prochain partiel d'un module, et le nombre de tours à y avoir faits. */
+export const cible = m => aVenir().find(p => p.modules[m.id]);
+export const vises = (m, partiel = cible(m)) => Math.min(partiel?.modules[m.id] ?? 0, R.passages);
+const manque = (i, but) => Math.max(0, but - tours(i));
+export const reste = (m, partiel = cible(m)) => somme(m.items, i => manque(i, vises(m, partiel)));
+
+/** Un tour est fait le jour de sa dernière étape. Rien si aucune de ses étapes n'est datée (« Tu en es où ? »). */
+export function finDuTour(i, tour) {
+  if (tours(i) < tour) return null;
+  return R.etapes.map(e => i.faits[e.cle][tour - 1]).filter(Boolean).sort().at(-1) ?? null;
+}
+
+/** Tours finis, par jour : { jour: [{ item, tour }] }. */
+export function faitsParJour() {
+  const jours = {};
+  for (const m of modules) {
+    for (const item of m.items) {
+      for (let tour = 1; tour <= tours(item); tour++) {
+        const jour = finDuTour(item, tour);
+        if (jour) (jours[jour] ??= []).push({ item, tour });
+      }
+    }
+  }
+  return jours;
+}
+
+function faitsCetteSemaine(m, but) {
+  const debut = lundi(aujourdhui());
+  let n = 0;
+  for (const i of m.items) for (let tour = 1; tour <= Math.min(tours(i), but); tour++) n += (finDuTour(i, tour) ?? '') >= debut;
+  return n;
+}
+
+/** Ce qui restait lundi se répartit jusqu'à la veille du partiel, selon le rythme de chaque jour. Pendant la semaine,
+    l'objectif ne bouge donc pas ; un retard s'étale ensuite sur les semaines qui restent.
+    `ajuster(partiel, module)` : tours visés, pour essayer un autre objectif. */
+export function repartir(ajuster = (partiel, m) => vises(m, partiel)) {
+  const semaines = new Map();
+  const demandes = new Map(); // items par semaine normale, par module
+  const debut = lundi(aujourdhui());
+  for (const partiel of aVenir()) {
+    const trajet = [];
+    for (let l = debut; l < partiel.jour; l = plus(l, SEMAINE)) {
+      trajet.push({ l, poids: somme(semaineDe(l).filter(j => j < partiel.jour), poids) });
+      if (!semaines.has(l)) semaines.set(l, { lundi: l, modules: new Map(), total: 0 });
+    }
+    const total = somme(trajet, x => x.poids);
+    for (const m of modules.filter(x => cible(x) === partiel)) {
+      const but = ajuster(partiel, m);
+      const items = somme(m.items, i => manque(i, but)) + faitsCetteSemaine(m, but);
+      demandes.set(m, items && (total ? items * SEMAINE / total : Infinity));
+      let cumul = 0;
+      let places = 0;
+      for (const x of trajet) {
+        cumul += x.poids;
+        const n = total ? Math.round(items * cumul / total) - places : 0;
+        places += n;
+        const s = semaines.get(x.l);
+        s.modules.set(m, n);
+        s.total += n;
+      }
+    }
+  }
+  return { semaines: [...semaines.values()], demandes, demande: somme([...demandes.values()], x => x) };
+}
+
+/** Tout ce que l'écran montre : la semaine en cours, les suivantes, le prochain partiel. */
+export function bilan() {
+  const r = repartir();
+  const [s, suite] = r.semaines;
+  const parts = [...(s?.modules ?? [])].map(([m, but]) => ({ m, but, faits: faitsCetteSemaine(m, vises(m)) })).filter(x => x.but || x.faits);
+  return { ...r, parts, but: s?.total ?? 0, faits: somme(parts, x => x.faits), suite, partiel: aVenir()[0] };
+}
+
+/** Répartition indicative des items d'une semaine sur ses jours : { jour: [module] }. */
+export function prevusParJour({ semaines }) {
+  const jours = {};
+  const jour = aujourdhui();
+  for (const s of semaines) {
+    for (const partiel of aVenir()) {
+      const liste = [...s.modules].filter(([m]) => cible(m) === partiel).flatMap(([m, n]) => {
+        const k = Math.max(0, n - (s.lundi <= jour ? faitsCetteSemaine(m, vises(m)) : 0));
+        return Array.from({ length: k }, (_, i) => ({ m, rang: (i + .5) / k })); // les modules s'entremêlent
+      }).sort((a, b) => a.rang - b.rang);
+      const libres = semaineDe(s.lundi).filter(j => j >= jour && j < partiel.jour);
+      const total = somme(libres, poids);
+      let cumul = 0;
+      let places = 0;
+      for (const j of total ? libres : []) {
+        cumul += poids(j);
+        const fin = Math.round(liste.length * cumul / total);
+        (jours[j] ??= []).push(...liste.slice(places, fin).map(x => x.m));
+        places = fin;
+      }
+    }
+  }
+  return jours;
+}
+
+/** Items par semaine réellement faits à chaque rythme, une fois assez de jours passés. */
+export function rythmeReel(faits = faitsParJour()) {
+  const jour = aujourdhui();
+  const debut = Object.keys(faits).filter(j => j >= plus(jour, -REEL_RECUL)).sort()[0];
+  const parRythme = {};
+  for (let j = debut; j && j < jour; j = plus(j, 1)) {
+    const x = (parRythme[rythmeDe(j).cle] ??= { jours: 0, items: 0 });
+    x.jours++;
+    x.items += faits[j]?.length ?? 0;
+  }
+  return Object.fromEntries(Object.entries(parRythme).filter(([, x]) => x.jours >= REEL_JOURS)
+    .map(([cle, x]) => [cle, Math.round(SEMAINE * x.items / x.jours)]));
+}
+
+/** Compare ce que le planning demande au maximum choisi et au rythme réel. `moins` : le tour de moins qui allège le plus. */
+export function conseil({ demande, demandes, partiel }, reel) {
+  if (!partiel || !demande) return null;
+  const fait = reel[normal().cle];
+  const trop = demande > normal().items || (fait > 0 && demande > fait * REEL_MARGE);
+  if (!trop) return { trop, demande, moins: null };
+  const essais = [...demandes.keys()].filter(m => vises(m) > 1).map(m => ({ m, partiel: cible(m), tours: vises(m) - 1,
+    demande: repartir((p, x) => vises(x, p) - (x === m)).demande }));
+  const moins = essais.filter(x => Number.isFinite(x.demande) && x.demande < demande - .5).sort((a, b) => a.demande - b.demande)[0];
+  return { trop, demande, moins: moins ?? null };
+}
+
+// --- Semestre et module en cours ---
+
+/** Celui choisi dans le profil, sinon celui du prochain partiel, sinon celui du dernier item travaillé. */
+export function semestreCourant() {
+  const remplis = semestres.filter(s => s.modules.some(m => m.items.length));
+  const partiel = aVenir()[0];
+  return remplis.find(s => s.id === R.semestre)
+    ?? remplis.find(s => s.modules.some(m => partiel?.modules[m.id]))
+    ?? memoire.dernier?.module.semestre
+    ?? remplis.find(s => s.modules.some(m => m.items.length && !avancement(m).boucles))
+    ?? remplis[0];
+}
+
+/** Le module à montrer d'abord : celui du dernier item travaillé s'il est du semestre, sinon le premier à avancer. */
+export function moduleCourant() {
+  const possibles = semestreCourant()?.modules.filter(m => m.items.length) ?? [];
+  const dernier = memoire.dernier?.module;
+  if (possibles.includes(dernier)) return dernier;
+  return possibles.find(m => reste(m)) ?? possibles.find(m => !avancement(m).boucles)
+    ?? possibles.find(m => !avancement(m).fini) ?? possibles[0] ?? modules[0];
+}
+
+/** Items proposés d'abord : tours les moins avancés, puis les plus fragiles, puis l'ordre du module. */
+export function aFaireDabord(n) {
+  const partiel = aVenir()[0];
+  const courant = semestreCourant();
+  return modules.filter(m => cible(m) && (m.semestre === courant || cible(m) === partiel))
+    .flatMap(m => m.items.filter(i => tours(i) < vises(m)))
+    .sort((a, b) => tours(a) - tours(b) || (b.niveau === fragile().cle) - (a.niveau === fragile().cle))
+    .slice(0, n);
+}

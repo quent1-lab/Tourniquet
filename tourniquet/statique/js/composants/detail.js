@@ -75,6 +75,7 @@ export function ouvrirDetail(i, change, versRemarque = false) {
 
   finir = garder;
   volet.className = 'pm';
+  volet.setAttribute('aria-label', 'Détail de l’item');
   volet.dataset.ton = i.module.ton;
   volet.style.setProperty('--mh', i.module.teinte);
   dessiner();

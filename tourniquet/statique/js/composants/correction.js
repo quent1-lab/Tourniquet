@@ -2,31 +2,16 @@
 import { ajouterItem, corrigerItem, remettreItem, retirerItem } from '../actions.js';
 import { $, champ, el, formulaire, icone, remplir } from '../dom.js';
 import { charger, lienLisa, modules, R, semestres } from '../suivi.js';
-import { barre, fermerBarre } from './barre.js';
+import { changer, fermerBarre } from './barre.js';
 
 /** Dit si le compte connecté administre le site ; le serveur le revérifie à chaque demande. */
 export const droits = { admin: false };
 
 const volet = $('dialog');
-const refaire = () => dispatchEvent(new Event('redessiner'));
 
 /** Ce que le serveur attend pour un item, tel qu'il est maintenant. */
 const valeurs = i => ({ module: i.module.id, numero: i.numero, libelle: i.libelle, college: i.colleges[0] ?? '',
   autres_colleges: i.colleges.slice(1), lien_lisa: lienLisa(i) || '' });
-
-/** Fait un changement, puis propose de le défaire. */
-export async function changer(appel, texte, defaire) {
-  await appel();
-  refaire();
-  barre(texte, async () => {
-    try {
-      await defaire();
-    } catch (erreur) {
-      barre(`Pas annulé. ${erreur.message}`);
-    }
-    refaire();
-  });
-}
 
 /** Une adresse se relit mieux sans ses codes, sauf s'ils y sont indispensables. */
 function lisible(lien) {
@@ -89,6 +74,7 @@ export async function ouvrirCorrection(i = null) {
     envoyer: enregistrer,
   });
   if (retrait) form.append(retrait);
+  volet.setAttribute('aria-label', i ? 'Corriger l’item' : 'Ajouter un item');
   remplir(volet, el('div', { class: 'det correction' },
     el('header', {}, el('h2', {}, i ? 'Corriger l’item' : 'Ajouter un item'),
       el('button', { type: 'button', class: 'fermer', 'aria-label': 'Fermer', onclick: () => volet.close() }, icone('croix'))),

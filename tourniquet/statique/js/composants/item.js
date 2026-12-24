@@ -1,10 +1,12 @@
 // La ligne d'un item sur la page semestre.
 import { $, el, icone } from '../dom.js';
-import { college, fois, lienLisa, niveau, R, tours } from '../suivi.js';
+import { college, court, fois, lienLisa, niveau, R, tours } from '../suivi.js';
+import { ton } from './module.js';
 
 const couleurNiveau = (e, n) => (n ? e.style.setProperty('--n', n.couleur) : e.style.removeProperty('--n'));
 
-export function ligneItem(i, { valider, evaluer, detail }) {
+/** `avecModule` : dit de quel module vient l'item, quand la liste en mêle plusieurs. */
+export function ligneItem(i, { valider, evaluer, detail }, avecModule = false) {
   const autres = i.colleges.slice(1);
   const lien = lienLisa(i);
   const numero = i.numero ?? '';
@@ -12,7 +14,7 @@ export function ligneItem(i, { valider, evaluer, detail }) {
     el('span', { class: 'num' }, i.numero ?? '?'),
     el('div', { class: 'nom' },
       el('a', lien ? { href: lien, target: '_blank', rel: 'noreferrer', title: 'Ouvrir la fiche LISA' } : {}, i.libelle),
-      el('p', {}, college(i),
+      el('p', {}, avecModule && el('b', {}, `${court(i.module)} `), college(i),
         autres.length > 0 && el('span', { class: 'aut' }, `, ${autres.slice(0, 2).join(', ')}${autres.length > 2 ? '…' : ''}`),
         el('span', { class: 'nivtxt' })),
       el('button', { type: 'button', class: 'rq', title: 'Modifier la remarque', onclick: () => detail(i, true) }, el('span'))),
@@ -51,4 +53,12 @@ export function peindre(i, ligne = $(`.item[data-id="${i.id}"]`)) {
   $('.rq span', ligne).textContent = i.remarque;
   $('.rq', ligne).hidden = !i.remarque.trim();
   ligne.classList.toggle('avecrq', Boolean(i.remarque.trim()));
+}
+
+/** Un tour bouclé traverse la ligne de sa couleur. */
+export function balayer(ligne, tour) {
+  ligne.classList.remove('boucle', 'ton1', 'ton2', 'ton3', 'ton4');
+  void ligne.offsetWidth; // relance l'animation
+  ligne.classList.add('boucle', ton(tour));
+  setTimeout(() => ligne.classList.remove('boucle'), 720);
 }

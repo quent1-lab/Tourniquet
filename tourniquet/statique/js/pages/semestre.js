@@ -1,12 +1,13 @@
-import { evaluer, retirer, valider } from '../actions.js';
+import { evaluer } from '../actions.js';
 import { annales } from '../composants/annales.js';
-import { barre } from '../composants/barre.js';
 import { ouvrirDetail } from '../composants/detail.js';
+import { validerEtape } from '../composants/gestes.js';
 import { ligneItem, peindre } from '../composants/item.js';
 import { selection } from '../composants/lot.js';
-import { bandeau, blocModule, couleur, majModule, ton } from '../composants/module.js';
+import { bandeau, blocModule, couleur, majModule } from '../composants/module.js';
 import { $, el, large, remplir } from '../dom.js';
-import { avancement, correspond, court, fois, fragile, moduleCourant, modules, R, semestres, total, tours } from '../suivi.js';
+import { moduleCourant } from '../objectifs.js';
+import { avancement, correspond, court, fragile, modules, semestres, total, tours } from '../suivi.js';
 
 export const titre = 'Semestre';
 export const suivi = true;
@@ -62,30 +63,10 @@ export function dessiner() {
     evaluer(i, cle) { evaluer(i, cle); apres(i); },
     detail(i, versRemarque) { ouvrirDetail(i, tourAvant => apres(i, tourAvant), versRemarque); },
     valider(i, etape) {
-      if (fois(i, etape) >= R.passages) return;
-      const tourModule = avancement(m).tour;
-      const avant = tours(i);
-      valider(i, etape);
-      navigator.vibrate?.(8);
       const ligne = $(`.item[data-id="${i.id}"]`, liste);
-      const annuler = () => {
-        retirer(i, etape);
-        if (!$(`.item[data-id="${i.id}"]`, liste)) majListe();
-        apres(i);
-      };
-      apres(i, tourModule);
-      const nom = `Item ${i.numero ?? i.libelle}`;
-      if (tours(i) === avant) {
-        barre(`${nom} : ${R.etapes.find(e => e.cle === etape).nom}, tour ${fois(i, etape)}`, annuler);
-        return;
-      }
-      const suivant = avancement(m).tour;
-      const boucle = avancement(m).fini || suivant > tourModule;
-      if (ligne) balayer(ligne, tours(i));
-      barre(boucle ? `Tour ${tourModule} bouclé sur tout le ${m.nom.toLowerCase()} ! ${nom}, tu le sens comment ?`
-        : `${nom}, tour ${tours(i)} bouclé. Tu le sens comment ?`, annuler,
-      R.niveaux.map(n => ({ ...n, choisir() { evaluer(i, n.cle); apres(i); } })));
-      if (choix.filtre === 'reste' && ligne) setTimeout(() => sortir(i, ligne, boucle), 1100);
+      const fait = validerEtape(i, etape, { ligne, apres: tourAvant => apres(i, tourAvant),
+        annule() { if (!$(`.item[data-id="${i.id}"]`, liste)) majListe(); } });
+      if (fait && choix.filtre === 'reste' && ligne) setTimeout(() => sortir(i, ligne, fait.boucle), 1100);
     },
   };
 
@@ -144,11 +125,4 @@ export function dessiner() {
             'aria-pressed': String(x === m), 'aria-label': x.nom, onclick: () => aller(x) }, court(x))))),
         bloc, annales(m)),
       el('div', { class: 'colonne' }, outils, liste)), lot.panneau);
-}
-
-function balayer(ligne, tour) {
-  ligne.classList.remove('boucle', 'ton1', 'ton2', 'ton3', 'ton4');
-  void ligne.offsetWidth; // relance l'animation
-  ligne.classList.add('boucle', ton(tour));
-  setTimeout(() => ligne.classList.remove('boucle'), 720);
 }

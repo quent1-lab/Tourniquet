@@ -15,6 +15,7 @@ from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.comptes import service as comptes
 from tourniquet.erreurs import Conflit, Interdit, Introuvable, Invalide
+from tourniquet.planning import service as planning
 from tourniquet.profil import export, service
 from tourniquet.suivi import service as suivi
 from tourniquet.web import creer_app
@@ -177,6 +178,8 @@ def test_export_complet_et_sans_formule(faire, moi, ids, moteur, programme, fich
     faire(suivi.evaluer, moi, ids["M01-902-1"], "acquis")
     faire(suivi.noter_annale, moi, ids["M01"], "2024-2025", 1, 12.5)
     faire(suivi.ecrire_note, moi, "https://exemple.fr")
+    faire(planning.noter_partiel, moi, "Partiels", JOUR, {ids["M01"]: 2})
+    faire(planning.noter_periode, autre, "vacances", JOUR, JOUR, "aucun")
     # Ce que les réglages masquent et ce qui a quitté le programme restent dans l'export.
     faire(service.regler, moi, passages=2, etapes=["fiche"])
     fichier["semestres"][0]["modules"][0]["items"].pop(1)
@@ -190,6 +193,8 @@ def test_export_complet_et_sans_formule(faire, moi, ids, moteur, programme, fich
     assert premier[-1] == '=HYPERLINK("http://x")'
     assert any("(retiré du programme)" in str(x) for ligne in items for x in ligne)
     assert f["Annales"][1][1:5] == ["2024-2025", 1, 12.5, 20]
+    assert f["Planning"][1][:2] == ["Partiel", "Partiels"] and f["Planning"][1][-1].endswith(" : 2 tours")
+    assert len(f["Planning"]) == 2
     assert f["Bloc-notes"][1][1] == "https://exemple.fr" and len(f["Bloc-notes"]) == 2
     assert f["Historique maîtrise"][1][-1] == "Acquis"
     assert "secret de B" not in str(f)

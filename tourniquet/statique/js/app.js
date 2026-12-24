@@ -9,13 +9,14 @@ import * as connexion from './pages/connexion.js';
 import * as depart from './pages/depart.js';
 import * as items from './pages/items.js';
 import * as lien from './pages/lien.js';
+import * as planning from './pages/planning.js';
 import * as profil from './pages/profil.js';
 import * as semestre from './pages/semestre.js';
 import { appliquerStyle } from './styles.js';
 import * as suivi from './suivi.js';
 
 // Une page : { titre, dessiner(contexte) → élément, suivi : a besoin du programme }. En ajouter une se fait ici.
-const PAGES = { accueil, semestre, items, profil };
+const PAGES = { accueil, semestre, items, planning, profil };
 const RELIRE = 60_000; // au retour sur l'onglet, délai avant de relire ce qu'un autre appareil a pu changer
 const vue = $('#vue');
 const nav = $('.nav');

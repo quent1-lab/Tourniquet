@@ -13,6 +13,12 @@ REGLAGES = {
         {"cle": "moyen", "nom": "Moyen", "couleur": "#f0c25c"},
         {"cle": "acquis", "nom": "Acquis", "couleur": "#6fc29a"},
     ],
+    "rythmes": [
+        {"cle": "aucun", "nom": "Aucun", "par_semaine": 0},
+        {"cle": "moitie", "nom": "Moitié", "par_semaine": 15},
+        {"cle": "normal", "nom": "Normal", "par_semaine": 30},
+        {"cle": "renforce", "nom": "Renforcé", "par_semaine": 45},
+    ],
     "annees": ["2022-2023", "2023-2024", "2024-2025", "2025-2026"],
     "sessions": 2,
     "bareme": 20,

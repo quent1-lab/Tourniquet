@@ -5,6 +5,7 @@ export let R = null; // réglages de la personne : passages, étapes, niveaux, a
 export let semestres = [];
 export let modules = [];
 export let notes = [];
+export let planning = null; // partiels, périodes, rythmes et types de période ; les calculs sont dans objectifs.js
 /** Dernier item travaillé : c'est lui que l'accueil propose de reprendre. */
 export const memoire = { dernier: null, lu: 0 };
 const parId = new Map();
@@ -15,8 +16,8 @@ export const item = id => parId.get(id);
 
 /** Lit le serveur. Rend vrai si quelque chose a changé depuis la dernière lecture. */
 export async function charger() {
-  const [programme, suivi] = await Promise.all([lire('/programme'), lire('/suivi')]);
-  const nouveau = JSON.stringify([programme, suivi]);
+  const [programme, suivi, plan] = await Promise.all([lire('/programme'), lire('/suivi'), lire('/planning')]);
+  const nouveau = JSON.stringify([programme, suivi, plan]);
   memoire.lu = Date.now();
   if (R && nouveau === brut) return false;
   brut = nouveau;
@@ -45,6 +46,7 @@ export async function charger() {
     if (m) (m.annales[cleSession(a.annee, a.session)] ??= []).push(a);
   }
   notes = suivi.notes;
+  planning = plan;
   memoire.dernier = parId.get(suivi.dernier) ?? null;
   return true;
 }
@@ -124,15 +126,6 @@ export function etapesDuJour() {
   let n = 0;
   for (const i of parId.values()) for (const e of R.etapes) n += i.faits[e.cle].filter(d => d === jour).length;
   return n;
-}
-
-/** Le module à montrer d'abord : celui du dernier item travaillé, sinon le premier dont aucun tour n'est bouclé ;
-    ou le premier à finir du semestre choisi. */
-export function moduleCourant() {
-  const dernier = memoire.dernier?.module;
-  const choisis = semestres.find(s => s.id === R.semestre)?.modules.filter(m => m.items.length) ?? [];
-  if (!choisis.length) return dernier ?? modules.find(m => m.items.length && !avancement(m).boucles) ?? modules[0];
-  return choisis.includes(dernier) ? dernier : choisis.find(m => !avancement(m).fini) ?? choisis[0];
 }
 
 // --- Maîtrise : les niveaux vont du plus fragile au plus solide ---

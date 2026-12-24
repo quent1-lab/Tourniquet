@@ -4,8 +4,8 @@ import { enAttente, remettreItem, retirerItem } from '../actions.js';
 import { champ, el, formulaire, remplir } from '../dom.js';
 import { preparerImport } from '../pages/import.js';
 import { pluriel, quand } from '../suivi.js';
-import { barre } from './barre.js';
-import { changer, ouvrirCorrection } from './correction.js';
+import { barre, changer } from './barre.js';
+import { ouvrirCorrection } from './correction.js';
 
 const JOUR = 86_400_000;
 const bouton = (nom, onclick) => el('button', { type: 'button', class: 'second', onclick }, nom);

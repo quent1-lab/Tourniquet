@@ -1,43 +1,100 @@
+import { evaluer } from '../actions.js';
 import { blocNotes } from '../composants/blocnotes.js';
-import { blocModule, couleur, reperes } from '../composants/module.js';
-import { el } from '../dom.js';
-import { avancement, commence, moduleCourant, pluriel, pourcent, R, semestres, sessionsFaites, sessionsPrevues, solide, toursFaits } from '../suivi.js';
+import { detailOuvert, ouvrirDetail } from '../composants/detail.js';
+import { validerEtape } from '../composants/gestes.js';
+import { ligneItem, peindre } from '../composants/item.js';
+import { blocModule, couleur, majModule, reperes } from '../composants/module.js';
+import { carteSemaine, jourCourt } from '../composants/semaine.js';
+import { $, el } from '../dom.js';
+import { aFaireDabord, cible, moduleCourant, reste, semestreCourant } from '../objectifs.js';
+import { avancement, commence, pluriel, pourcent, R, sessionsFaites, sessionsPrevues, solide, tours, toursFaits } from '../suivi.js';
 import { preparer } from './semestre.js';
 
 export const titre = 'Accueil';
 export const suivi = true;
+
+const PROPOSES = 4;
+const REPIT = 1500; // le temps de voir le tour se boucler avant qu'un autre item prenne la place
 
 function ouvrir(m, options) {
   preparer(m, options);
   location.hash = 'semestre';
 }
 
+/** Ce qui manque pour le partiel ; sans partiel, où en est la maîtrise. */
+function bout(m) {
+  const partiel = cible(m);
+  if (partiel) {
+    const n = reste(m);
+    return el('span', { class: 'vise' }, el('b', {}, n ? `${n} à faire` : 'Prêt'), el('small', {}, n ? `d’ici le ${jourCourt(partiel.jour)}` : 'pour le partiel'));
+  }
+  const compter = cle => m.items.filter(i => i.niveau === cle).length;
+  return el('span', {},
+    el('span', { class: 'rep' }, R.niveaux.map(n => el('i', { variables: { '--n': n.couleur, flex: compter(n.cle) } })),
+      el('i', { variables: { flex: compter(null) } })),
+    el('small', {}, `${compter(solide().cle)} ${solide().nom.toLowerCase()}`));
+}
+
 function carte(m) {
   const faites = sessionsFaites(m);
   const attributs = { type: 'button', onclick: () => ouvrir(m) };
-  if (!commence(m) && !faites) {
+  if (!commence(m) && !faites && !cible(m)) {
     return el('button', { ...attributs, class: 'mod neuf pm', ...couleur(m) },
       el('strong', {}, el('i', { class: 'pasti' }), m.nom), el('small', {}, `${pluriel(m.items.length, 'item')}, pas commencé`));
   }
   const x = avancement(m);
-  const compter = cle => m.items.filter(i => i.niveau === cle).length;
-  const acquis = compter(solide().cle);
   return el('button', { ...attributs, class: 'mod pm', ...couleur(m, { '--tf': `var(--t${Math.min(x.tour, 4)}f)`, // les tours bouclés restent en fond
     ...(x.tour > 1 && { '--tp': `var(--t${Math.min(x.tour - 1, 3)}f)` }) }) },
     el('span', {}, el('strong', {}, m.nom), el('small', {}, x.fini ? 'Terminé' : x.boucles && !x.faits ? toursFaits(x.boucles) : `Tour ${x.tour}, ${x.faits}/${x.nombre}`)),
     reperes(m),
     el('span', { class: 'pcts' }, R.etapes.map(e => el('span', {}, el('b', {}, `${pourcent(m, e.cle)} %`), e.nom)),
       el('span', { class: 'ann' }, el('b', {}, `${faites}/${sessionsPrevues()}`), 'Annales')),
-    el('span', {},
-      el('span', { class: 'rep' }, R.niveaux.map(n => el('i', { variables: { '--n': n.couleur, flex: compter(n.cle) } })),
-        el('i', { variables: { flex: compter(null) } })),
-      el('small', {}, `${acquis} ${solide().nom.toLowerCase()}`)));
+    bout(m));
 }
+
+const carteModules = s => el('section', { class: 'lesmods' },
+  el('div', { class: 'titre' }, el('h2', {}, s.nom), el('a', { class: 'lien', href: '#semestre' }, 'Autres semestres')), s.modules.map(carte));
 
 export function dessiner() {
   const m = moduleCourant();
-  const ordre = [...semestres].sort((a, b) => (b === m.semestre) - (a === m.semestre)); // le semestre en cours d'abord
-  return el('div', { class: 'acc' },
-    el('div', { class: 'cal' }, blocModule(m, i => ouvrir(m, i ? { item: i } : { filtre: 'reste' })), blocNotes()),
-    el('div', { class: 'defile' }, ordre.map(s => el('section', {}, el('h2', {}, s.nom), s.modules.map(carte)))));
+  const s = semestreCourant();
+  const reprendre = i => ouvrir(m, i ? { item: i } : { filtre: 'reste' });
+  let proposes = [];
+  let plusTard;
+
+  function apres(i, tourAvant) {
+    peindre(i);
+    majModule(m, reprendre, i.module === m ? tourAvant : 0);
+    $('.semaine', page).replaceWith(carteSemaine());
+    $('.lesmods', page).replaceWith(carteModules(s));
+    clearTimeout(plusTard);
+    plusTard = setTimeout(renouveler, REPIT);
+  }
+
+  const gestes = {
+    evaluer(i, cle) { evaluer(i, cle); apres(i); },
+    detail(i, versRemarque) { ouvrirDetail(i, tourAvant => apres(i, tourAvant), versRemarque); },
+    valider(i, etape) { validerEtape(i, etape, { ligne: $(`.item[data-id="${i.id}"]`, idees), apres: tourAvant => apres(i, tourAvant) }); },
+  };
+
+  function proposer() {
+    proposes = aFaireDabord(PROPOSES).map(i => ({ i, tours: tours(i) }));
+    idees.hidden = !proposes.length;
+    idees.replaceChildren(el('h2', {}, 'À faire d’abord'), el('p', { class: 'aide' }, 'Une proposition : fais-en d’autres si tu préfères.'),
+      ...proposes.map(({ i }) => el('div', { class: 'pm', ...couleur(i.module) }, ligneItem(i, gestes, true))));
+  }
+  /** Un item dont le tour est bouclé laisse sa place ; un item entamé la garde. */
+  function renouveler() {
+    if (!idees.isConnected || detailOuvert() || proposes.every(x => tours(x.i) === x.tours)) return;
+    const clavier = idees.contains(document.activeElement);
+    proposer();
+    if (clavier) $('.et:enabled', idees)?.focus({ preventScroll: true });
+  }
+
+  const idees = el('section', { class: 'idees' });
+  proposer();
+  const page = el('div', { class: 'acc' },
+    el('div', { class: 'cal' }, blocModule(m, reprendre), blocNotes()),
+    el('div', { class: 'defile' }, carteSemaine(), carteModules(s), idees));
+  return page;
 }

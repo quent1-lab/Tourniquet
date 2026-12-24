@@ -29,7 +29,7 @@ def creer(c: sa.Connection, acteur: Acteur, faculte: str, nom: str) -> str:
             id=ident, faculte_id=faculte_id, nom=nom, cree_le=t.maintenant(), **simples
         )
     )
-    for table, cle in ((t.etape, "etapes"), (t.niveau, "niveaux")):
+    for table, cle in ((t.etape, "etapes"), (t.niveau, "niveaux"), (t.rythme, "rythmes")):
         for ordre, valeurs in enumerate(REGLAGES[cle]):
             c.execute(table.insert().values(id=t.nouvel_id(), programme_id=ident, ordre=ordre, **valeurs))
     c.execute(t.annee.insert(), [{"programme_id": ident, "nom": a} for a in REGLAGES["annees"]])

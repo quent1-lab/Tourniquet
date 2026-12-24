@@ -17,3 +17,19 @@ export function barre(texte, annuler = null, choix = []) {
   b.classList.add('vu');
   armer();
 }
+
+const refaire = () => dispatchEvent(new Event('redessiner'));
+
+/** Fait un changement, puis propose de le défaire. */
+export async function changer(appel, texte, defaire) {
+  await appel();
+  refaire();
+  barre(texte, async () => {
+    try {
+      await defaire();
+    } catch (erreur) {
+      barre(`Pas annulé. ${erreur.message}`);
+    }
+    refaire();
+  });
+}

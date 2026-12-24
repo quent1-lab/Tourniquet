@@ -38,6 +38,13 @@ export const ajouterItem = corps => enLot(async () => (await envoyer('/admin/ite
 export const retirerItem = id => enLot(() => supprimer(`/admin/items/${id}`));
 export const remettreItem = id => enLot(() => envoyer(`/admin/items/${id}/retablir`));
 
+// Planning. `genre` : « partiels » ou « periodes ».
+export const ajouterAuPlanning = (genre, corps) => enLot(async () => (await envoyer(`/planning/${genre}`, corps)).id);
+export const modifierAuPlanning = (genre, id, corps) => enLot(() => remplacer(`/planning/${genre}/${id}`, corps));
+export const retirerDuPlanning = (genre, id) => enLot(() => supprimer(`/planning/${genre}/${id}`));
+export const remettreAuPlanning = (genre, id) => enLot(() => envoyer(`/planning/${genre}/${id}/retablir`));
+export const reglerRythmes = items => enLot(() => remplacer('/planning/rythmes', { items }));
+
 export const commencer = () => envoyer('/profil/depart');
 
 const chemin = i => `/suivi/items/${i.id}`;

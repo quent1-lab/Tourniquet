@@ -10,6 +10,7 @@ import xlsxwriter
 
 from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
+from tourniquet.planning import service as planning
 from tourniquet.programme import service as programmes
 
 PORTEE = "suivi:lire"
@@ -50,6 +51,7 @@ def classeur(c: sa.Connection, acteur: Acteur) -> bytes:
 
         feuille("Items", *_items(c, acteur))
         feuille("Annales", *_annales(c, acteur))
+        feuille("Planning", *_planning(c, acteur))
         feuille("Bloc-notes", *_notes(c, acteur))
         feuille("Historique maîtrise", *_historique(c, acteur))
     return sortie.getvalue()
@@ -130,6 +132,25 @@ def _annales(c, acteur: Acteur):
     )
     colonnes = [("Module", 14), ("Année", 12), ("Session", 9), ("Note", 8), ("Sur", 8), ("Saisie le", 12)]
     return colonnes, [[*x[:5], _jour(x.cree_le)] for x in lignes]
+
+
+def _planning(c, acteur: Acteur):
+    x = planning.lire(c, acteur)
+    types, rythmes = ({y["cle"]: y["nom"] for y in x[cle]} for cle in ("types", "rythmes"))
+    modules = dict(c.execute(sa.select(t.module.c.id, t.module.c.nom)).all())
+    lignes = [
+        [
+            "Partiel",
+            p["nom"],
+            p["jour"],
+            None,
+            None,
+            ", ".join(f"{modules[m]} : {n} tour{'s' if n > 1 else ''}" for m, n in p["modules"].items()),
+        ]
+        for p in x["partiels"]
+    ] + [[types[p["type"]], None, p["debut"], p["fin"], rythmes[p["rythme"]], None] for p in x["periodes"]]
+    colonnes = [("Type", 12), ("Nom", 24), ("Du", 12), ("Au", 12), ("Rythme", 12), ("Tours visés", 50)]
+    return colonnes, sorted(lignes, key=lambda ligne: ligne[2])
 
 
 def _notes(c, acteur: Acteur):

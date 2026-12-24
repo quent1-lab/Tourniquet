@@ -69,7 +69,7 @@ programme = sa.Table(
     sa.CheckConstraint("passages > 0 AND sessions > 0 AND bareme > 0", name="reglages"),
 )
 
-# Une clé d'étape ou de niveau est stable et ne se réutilise jamais ; son nom peut changer.
+# Une clé d'étape, de niveau ou de rythme est stable et ne se réutilise jamais ; son nom peut changer.
 etape = sa.Table(
     "etape",
     metadata,
@@ -91,6 +91,20 @@ niveau = sa.Table(
     sa.Column("couleur", sa.String(7), nullable=False),
     sa.Column("ordre", sa.Integer, nullable=False),
     sa.UniqueConstraint("programme_id", "cle"),
+)
+
+# Items par semaine selon la période. « normal » vaut hors de toute période ; zéro : aucun travail prévu.
+rythme = sa.Table(
+    "rythme",
+    metadata,
+    _id(),
+    sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("cle", sa.String(30), nullable=False),
+    sa.Column("nom", sa.String(60), nullable=False),
+    sa.Column("par_semaine", sa.Integer, nullable=False),
+    sa.Column("ordre", sa.Integer, nullable=False),
+    sa.UniqueConstraint("programme_id", "cle"),
+    sa.CheckConstraint("par_semaine >= 0", name="par_semaine"),
 )
 
 annee = sa.Table(
@@ -319,6 +333,43 @@ bloc_note = sa.Table(
     sqlite_autoincrement=True,
 )
 
+# --- Planning : personnel. Les objectifs se calculent, ils ne s'enregistrent pas. ---
+
+partiel = sa.Table(
+    "partiel",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False, index=True),
+    sa.Column("nom", sa.String(60), nullable=False),
+    sa.Column("jour", sa.Date, nullable=False),
+    sa.Column("supprime_le", Instant),
+    sqlite_autoincrement=True,
+)
+
+partiel_module = sa.Table(
+    "partiel_module",
+    metadata,
+    sa.Column("partiel_id", sa.ForeignKey("partiel.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("module_id", sa.ForeignKey("module.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("tours", sa.Integer, nullable=False),
+    sa.CheckConstraint("tours > 0", name="tours"),
+)
+
+# Deux périodes qui se recouvrent : celle au plus grand identifiant l'emporte.
+periode = sa.Table(
+    "periode",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False, index=True),
+    sa.Column("type", sa.String(20), nullable=False),
+    sa.Column("debut", sa.Date, nullable=False),
+    sa.Column("fin", sa.Date, nullable=False),
+    sa.Column("rythme_id", sa.ForeignKey("rythme.id", ondelete="RESTRICT"), nullable=False),
+    sa.Column("supprime_le", Instant),
+    sa.CheckConstraint("fin >= debut", name="dates"),
+    sqlite_autoincrement=True,
+)
+
 # --- Réglages : personnels. Une ligne ou une valeur n'existe que si elle s'écarte du programme. ---
 
 reglage = sa.Table(
@@ -347,4 +398,13 @@ annee_choisie = sa.Table(
     sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), primary_key=True),
     sa.Column("nom", sa.String(20), primary_key=True),
     sa.Column("suivie", sa.Boolean(create_constraint=False), nullable=False),
+)
+
+rythme_choisi = sa.Table(
+    "rythme_choisi",
+    metadata,
+    _a_utilisateur(primary_key=True),
+    sa.Column("rythme_id", sa.ForeignKey("rythme.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("par_semaine", sa.Integer, nullable=False),
+    sa.CheckConstraint("par_semaine > 0", name="par_semaine"),
 )

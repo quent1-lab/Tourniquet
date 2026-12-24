@@ -1,0 +1,87 @@
+from datetime import date
+
+from fastapi import APIRouter
+from pydantic import BaseModel, Field
+
+from tourniquet.base import ecriture, lecture
+from tourniquet.planning import service
+from tourniquet.web.contexte import Connecte, Ctx
+
+routes = APIRouter(prefix="/planning")
+
+
+class Partiel(BaseModel):
+    nom: str = Field(max_length=200)
+    jour: date
+    modules: dict[str, int] = Field(max_length=100)
+
+
+class Periode(BaseModel):
+    type: str = Field(max_length=20)
+    debut: date
+    fin: date
+    rythme: str = Field(max_length=30)
+
+
+class Rythmes(BaseModel):
+    items: dict[str, int] = Field(max_length=20)
+
+
+@routes.get("")
+def planning(acteur: Connecte, ctx: Ctx):
+    with lecture(ctx.moteur) as c:
+        return service.lire(c, acteur)
+
+
+@routes.put("/rythmes", status_code=204)
+def rythmes(corps: Rythmes, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.regler_rythmes(c, acteur, corps.items)
+
+
+@routes.post("/partiels", status_code=201)
+def ajouter_partiel(corps: Partiel, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        return {"id": service.noter_partiel(c, acteur, corps.nom, corps.jour, corps.modules)}
+
+
+@routes.put("/partiels/{ident}", status_code=204)
+def modifier_partiel(ident: int, corps: Partiel, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.noter_partiel(c, acteur, corps.nom, corps.jour, corps.modules, ident)
+
+
+@routes.delete("/partiels/{ident}", status_code=204)
+def retirer_partiel(ident: int, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_partiel(c, acteur, ident)
+
+
+@routes.post("/partiels/{ident}/retablir", status_code=204)
+def retablir_partiel(ident: int, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_partiel(c, acteur, ident, retire=False)
+
+
+@routes.post("/periodes", status_code=201)
+def ajouter_periode(corps: Periode, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        return {"id": service.noter_periode(c, acteur, corps.type, corps.debut, corps.fin, corps.rythme)}
+
+
+@routes.put("/periodes/{ident}", status_code=204)
+def modifier_periode(ident: int, corps: Periode, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.noter_periode(c, acteur, corps.type, corps.debut, corps.fin, corps.rythme, ident)
+
+
+@routes.delete("/periodes/{ident}", status_code=204)
+def retirer_periode(ident: int, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_periode(c, acteur, ident)
+
+
+@routes.post("/periodes/{ident}/retablir", status_code=204)
+def retablir_periode(ident: int, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_periode(c, acteur, ident, retiree=False)
