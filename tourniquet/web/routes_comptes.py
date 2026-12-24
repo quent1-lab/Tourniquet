@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
-from tourniquet import __version__, sauvegarde
+from tourniquet import __version__, miseajour, sauvegarde
 from tourniquet.base import ecriture, lecture
 from tourniquet.comptes import service
 from tourniquet.erreurs import NonConnecte
@@ -81,6 +81,12 @@ def comptes(acteur: Connecte, ctx: Ctx):
 def copie(acteur: Connecte, ctx: Ctx):
     acteur.exiger_admin()
     return {"le": sauvegarde.derniere_copie(ctx.config)}
+
+
+@routes.get("/admin/mise-a-jour")
+def mise_a_jour(acteur: Connecte, ctx: Ctx):
+    acteur.exiger_admin()
+    return {"echec": miseajour.dernier_echec(ctx.config)}
 
 
 @routes.post("/admin/invitations")

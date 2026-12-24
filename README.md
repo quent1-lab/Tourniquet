@@ -72,6 +72,8 @@ Tant que le site tourne, il copie sa base tous les quarts d'heure si quelque cho
 
 Une sauvegarde rangée sur la même machine disparaît avec elle. Copiez-la ailleurs, puis lancez `tourniquet noter-copie` sur le serveur : l'administration voit la date de la dernière copie en bas de son profil, en rouge au-delà de deux jours.
 
+Si un script met le site à jour tout seul, il peut signaler un échec avec `tourniquet noter-echec VERSION` : l'administration le lit en bas de son profil, jusqu'à ce que `tourniquet noter-echec`, sans version, l'efface.
+
 ## Développement
 
 ```sh

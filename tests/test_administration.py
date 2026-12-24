@@ -224,3 +224,24 @@ def test_copie_hors_du_serveur(config, admin, moteur, programme, monkeypatch):
         session = comptes.accepter_invitation(moteur, jeton, "Sacha", MDP)
         chef.cookies.clear()
         assert chef.get(url, headers={"Cookie": f"session={session}"}).status_code == 403
+
+
+def test_echec_de_mise_a_jour(config, admin, moteur, programme, monkeypatch):
+    url = "/api/v1/admin/mise-a-jour"
+    monkeypatch.setattr(cli, "lire_config", lambda: config)
+    with TestClient(creer_app(config), headers={"Origin": "http://testserver"}) as chef:
+        assert chef.get(url).status_code == 401
+        chef.post("/api/v1/connexion", json={"email": "admin@exemple.fr", "mot_de_passe": MDP})
+        assert chef.get(url).json() == {"echec": None}
+        assert cli.principal(["noter-echec", "abc1234"]) == 0
+        assert chef.get(url).json()["echec"]["version"] == "abc1234"
+        config.echec_maj.write_text("abîmé")
+        assert chef.get(url).json() == {"echec": {"version": None, "le": None}}
+        assert cli.principal(["noter-echec"]) == 0
+        assert chef.get(url).json() == {"echec": None}
+
+        with base.ecriture(moteur) as c:
+            jeton = comptes.inviter(c, SYSTEME, "sacha@exemple.fr", programme)
+        session = comptes.accepter_invitation(moteur, jeton, "Sacha", MDP)
+        chef.cookies.clear()
+        assert chef.get(url, headers={"Cookie": f"session={session}"}).status_code == 403

@@ -86,6 +86,14 @@ export async function etatCopie() {
     : 'Aucune copie des sauvegardes hors du serveur.');
 }
 
+/** Rien à dire quand la dernière mise à jour automatique a réussi. */
+export async function etatMiseAJour() {
+  const { echec } = await lire('/admin/mise-a-jour');
+  if (!echec) return null;
+  const quoi = echec.version ? `La mise à jour ${echec.version} a échoué, ${quand(echec.le).toLowerCase()}` : 'Une mise à jour a échoué';
+  return el('p', { class: 'doux alerte', role: 'status' }, `${quoi}. Le site tourne avec la version précédente.`);
+}
+
 export async function carteProgramme() {
   const retires = el('div');
   async function relire() {

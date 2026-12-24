@@ -43,6 +43,11 @@ class Config:
         """Date de la dernière sauvegarde rangée sur une autre machine."""
         return self.dossier / "copie-externe.txt"
 
+    @property
+    def echec_maj(self) -> Path:
+        """Dernière mise à jour automatique en échec, s'il y en a une."""
+        return self.dossier / "echec-mise-a-jour.json"
+
 
 def lire_config() -> Config:
     e = os.environ

@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from tourniquet import __version__, base, sauvegarde
+from tourniquet import __version__, base, miseajour, sauvegarde
 from tourniquet.acteur import Acteur
 from tourniquet.comptes import service as comptes
 from tourniquet.config import Config, lire_config
@@ -146,6 +146,11 @@ def noter_copie(config: Config, _) -> None:
     print(f"Copie notée : {sauvegarde.noter_copie(config):%Y-%m-%d %H:%M} UTC")
 
 
+def noter_echec(config: Config, a) -> None:
+    miseajour.noter_echec(config, a.version_en_echec)
+    print("Échec noté." if a.version_en_echec else "Plus aucun échec noté.")
+
+
 def restaurer(config: Config, a) -> None:
     ancienne = sauvegarde.restaurer(config, a.fichier, a.remplacer)
     print("Base restaurée." + (f" Copie de l'ancienne : {ancienne}" if ancienne else ""))
@@ -189,6 +194,8 @@ def _arguments() -> argparse.ArgumentParser:
     s.add_argument("email")
     commande("sauvegarder", sauvegarder, "copie la base et contrôle la copie", False)
     commande("noter-copie", noter_copie, "note qu'une sauvegarde vient d'être rangée ailleurs", False)
+    s = commande("noter-echec", noter_echec, "note qu'une mise à jour automatique a échoué", False)
+    s.add_argument("version_en_echec", nargs="?", metavar="VERSION", help="absente : efface l'alerte")
     s = commande("restaurer", restaurer, "remplace la base par une sauvegarde", False)
     s.add_argument("fichier", type=Path)
     s.add_argument("--remplacer", action="store_true", help="accepte de remplacer une base existante")
