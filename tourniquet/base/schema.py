@@ -1,7 +1,8 @@
 """Schéma de la base. Toute modification passe par une migration."""
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import sqlalchemy as sa
 from sqlalchemy.types import TypeDecorator
@@ -44,6 +45,14 @@ def nouvel_id() -> str:
 
 def maintenant() -> datetime:
     return datetime.now(UTC)
+
+
+def jour_local(instant: datetime) -> date:
+    """Le jour de l'étudiant : le serveur compte en UTC."""
+    try:
+        return instant.astimezone(ZoneInfo("Europe/Paris")).date()
+    except ZoneInfoNotFoundError:  # système sans fuseaux
+        return instant.date()
 
 
 def _id() -> sa.Column:
@@ -215,6 +224,25 @@ session = sa.Table(
     sa.Column("expire_le", Instant, nullable=False),
 )
 
+# Clé donnée à un assistant : il agit pour la personne, dans la limite de ces droits.
+acces = sa.Table(
+    "acces",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    sa.Column(
+        "utilisateur_id", sa.ForeignKey("utilisateur.id", ondelete="CASCADE"), nullable=False, index=True
+    ),
+    sa.Column("empreinte", sa.String(64), nullable=False, unique=True),
+    sa.Column("nom", sa.String(60), nullable=False),
+    sa.Column("droits", sa.String(20), nullable=False),
+    sa.Column("textes", sa.Boolean(create_constraint=False), nullable=False),  # remarques et bloc-notes
+    sa.Column("cree_le", Instant, nullable=False),
+    sa.Column("expire_le", Instant, nullable=False),
+    sa.Column("utilise_le", Instant),
+    sa.CheckConstraint("droits IN ('lire', 'preparer', 'cocher')", name="droits"),
+    sqlite_autoincrement=True,
+)
+
 lien_acces = sa.Table(
     "lien_acces",
     metadata,
@@ -380,6 +408,9 @@ seance = sa.Table(
     sa.Column("jour", sa.Date, nullable=False),
     sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT")),
     sa.Column("supprime_le", Instant),
+    sa.Column(
+        "par_assistant", sa.Boolean(create_constraint=False), nullable=False, server_default=sa.false()
+    ),
     sqlite_autoincrement=True,
 )
 

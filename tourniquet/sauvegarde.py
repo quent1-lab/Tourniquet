@@ -198,11 +198,11 @@ def restaurer(config: Config, sauvegarde: Path, forcer: bool = False) -> Path | 
 
 
 def _assainir(config: Config, fichier: Path) -> None:
-    """Une ancienne base ne rouvre ni session ni lien, et ne ramène aucun compte supprimé."""
+    """Une ancienne base ne rouvre ni session, ni accès, ni lien, et ne ramène aucun compte supprimé."""
     moteur = base.creer_moteur(f"sqlite:///{fichier}")
     try:
         with base.ecriture(moteur) as c:
-            for table in (t.session, t.lien_acces, t.tentative):
+            for table in (t.session, t.acces, t.lien_acces, t.tentative):
                 c.execute(table.delete())
             if config.supprimes.exists():
                 for ident in config.supprimes.read_text().split():

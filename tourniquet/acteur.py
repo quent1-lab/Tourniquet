@@ -1,7 +1,7 @@
 """Qui agit. Les services reçoivent un acteur et ignorent comment il s'est identifié.
 
-Une session du site donne toutes les portées. Un futur accès par jeton donnera un acteur du même
-utilisateur avec des portées réduites, sans rien changer aux services.
+Une session du site donne toutes les portées. La clé d'un assistant donne un acteur du même utilisateur
+avec des portées réduites, sans rien changer aux services.
 """
 
 from dataclasses import dataclass
@@ -24,8 +24,11 @@ class Acteur:
         """La personne qui administre le serveur en ligne de commande."""
         return cls(None, "admin", origine="systeme")
 
+    def peut(self, portee: str) -> bool:
+        return "*" in self.portees or portee in self.portees
+
     def exiger(self, portee: str) -> None:
-        if "*" not in self.portees and portee not in self.portees:
+        if not self.peut(portee):
             raise Interdit("Cet accès ne permet pas cette action.")
 
     def exiger_admin(self) -> None:

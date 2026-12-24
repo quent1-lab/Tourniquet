@@ -139,7 +139,7 @@ export const bilanSeance = s => {
 
 const blocSeance = (s, options) => el('div', {},
   el('div', { class: 'titre' }, el('h3', {}, s.titre), el('button', { type: 'button', class: 'lien', onclick: () => ouvrirElement(SEANCE, s, options) }, 'Modifier')),
-  el('p', { class: 'aide' }, bilanSeance(s)),
+  el('p', { class: 'aide' }, bilanSeance(s), s.par_assistant && '. Préparée avec ton assistant.'),
   el('ul', { class: 'dujour' }, s.items.map(i => el('li', { class: 'pm', ...couleur(i.module) },
     el('span', { class: 'pas' }, i.numero ?? '?'), el('span', {}, i.libelle, prevuFait(s, i) && el('small', {}, 'Fait'))))));
 

@@ -1,7 +1,7 @@
 // Cartes du profil réservées à l'administration : comptes et programme.
 import { envoyer, lire } from '../api.js';
 import { enAttente, remettreItem, retirerItem } from '../actions.js';
-import { champ, el, formulaire, remplir } from '../dom.js';
+import { champ, copier, el, formulaire, remplir } from '../dom.js';
 import { preparerImport } from '../pages/import.js';
 import { pluriel, quand } from '../suivi.js';
 import { barre, changer } from './barre.js';
@@ -11,17 +11,6 @@ const JOUR = 86_400_000;
 const bouton = (nom, onclick) => el('button', { type: 'button', class: 'second', onclick }, nom);
 const personne = (nom, aide, ...boutons) => el('li', {}, el('span', {}, nom, el('small', {}, aide)),
   boutons.some(Boolean) && el('div', { class: 'rangee' }, boutons));
-
-/** Le presse-papiers n'existe qu'en HTTPS ; sinon, le lien reste sélectionné et la copie se fait à l'ancienne. */
-async function copier(saisie) {
-  saisie.select();
-  try {
-    await navigator.clipboard.writeText(saisie.value);
-    return true;
-  } catch {
-    return document.execCommand('copy');
-  }
-}
 
 export async function carteComptes(compte) {
   const boite = el('div', { role: 'status' });

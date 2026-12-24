@@ -17,6 +17,17 @@
 h3+.gens{margin-top:10px}
 .importer{display:contents}
 
+/* Accès d'un assistant */
+.droit{position:relative;display:flex;gap:12px;align-items:center;min-height:52px;padding:4px 0;cursor:pointer}
+.droit input{width:22px;height:22px;flex:none;margin:0;accent-color:var(--encre)}
+.droit b{font-weight:600}
+.droit small{display:block;color:var(--doux);font-size:14px}
+.droits{border:0;margin:0;padding:0}
+.droits legend{padding:0;font:700 18px var(--titre)}
+.droits+.droit{border-top:1.5px solid var(--creux);margin:6px 0 4px;padding-top:8px}
+.commande{display:block;width:100%;resize:none;border:0;border-radius:14px;padding:12px 14px;margin:12px 0;background:var(--surface);font:14px/1.45 ui-monospace,monospace;overflow-wrap:anywhere}
+.boite-lien .aide{margin-top:12px}
+
 .corriger{border-top:1.5px solid var(--creux);padding-top:14px}
 .avis{background:var(--message);border-radius:16px;padding:12px 14px;font-size:15px}
 .duo{display:grid;grid-template-columns:110px minmax(0,1fr);gap:12px}

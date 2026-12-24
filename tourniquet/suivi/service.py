@@ -1,5 +1,6 @@
 """Suivi d'un utilisateur. Chaque requête est bornée à l'acteur : l'identifiant ne vient jamais du client."""
 
+import unicodedata
 from collections import defaultdict
 from datetime import date, timedelta
 
@@ -11,6 +12,7 @@ from tourniquet.erreurs import Conflit, Introuvable, Invalide
 from tourniquet.profil import service as profil
 
 LIRE, ECRIRE = "suivi:lire", "suivi:ecrire"
+TEXTES = "textes:lire"  # remarques et bloc-notes : un accès peut lire le suivi sans eux
 REMARQUE_MAX, NOTE_MAX = 2000, 5000
 REPENTIR = timedelta(days=1)  # une note retirée reste récupérable ce temps-là
 
@@ -65,9 +67,9 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     return {
         "etapes": etapes,
         "niveaux": dict(niveaux.all()),
-        "remarques": dict(remarques.all()),
+        "remarques": dict(remarques.all()) if acteur.peut(TEXTES) else {},
         "annales": [dict(x) for x in annales.mappings()],
-        "notes": _notes(c, moi),
+        "notes": _notes(c, moi) if acteur.peut(TEXTES) else [],
         "dernier": dernier,
     }
 
@@ -93,6 +95,10 @@ def trouver_etape(c, acteur: Acteur, cle: str) -> str:
     if not ident:
         raise Introuvable("Cette étape n'existe pas.")
     return ident
+
+
+def sans_accent(texte: str) -> str:
+    return "".join(x for x in unicodedata.normalize("NFD", texte) if not unicodedata.combining(x)).lower()
 
 
 def _date(jour: date | None) -> date | None:
@@ -343,9 +349,9 @@ def remarquer(c, acteur: Acteur, ligne_id: str, texte: str) -> None:
 # --- Notes d'annales et bloc-notes : retirées, elles se rétablissent à leur place pendant un jour. ---
 
 
-def marquer(c, acteur: Acteur, table: sa.Table, ident: int, retiree: bool) -> None:
+def marquer(c, acteur: Acteur, table: sa.Table, ident: int, retiree: bool, portee: str = ECRIRE) -> None:
     """Retire ou rétablit une ligne personnelle ; celles retirées depuis plus d'un jour s'effacent."""
-    acteur.exiger(ECRIRE)
+    acteur.exiger(portee)
     x = table.c
     c.execute(
         table.delete().where(

@@ -15,7 +15,14 @@ from starlette.middleware.gzip import GZipMiddleware
 from tourniquet import __version__, base, sauvegarde
 from tourniquet.config import Config, lire_config
 from tourniquet.erreurs import Erreur, TropDeTentatives
-from tourniquet.web import routes_comptes, routes_planning, routes_profil, routes_programme, routes_suivi
+from tourniquet.web import (
+    routes_assistant,
+    routes_comptes,
+    routes_planning,
+    routes_profil,
+    routes_programme,
+    routes_suivi,
+)
 from tourniquet.web.securite import proteger
 
 STATIQUE = Path(__file__).parent.parent / "statique"
@@ -78,8 +85,16 @@ def creer_app(config: Config | None = None) -> FastAPI:
         # Sans le détail : il recopierait le mot de passe envoyé.
         return JSONResponse({"code": "invalide", "message": "Requête mal formée."}, 422)
 
-    for module in (routes_comptes, routes_planning, routes_profil, routes_programme, routes_suivi):
+    for module in (
+        routes_assistant,
+        routes_comptes,
+        routes_planning,
+        routes_profil,
+        routes_programme,
+        routes_suivi,
+    ):
         app.include_router(module.routes, prefix="/api/v1")
+    app.include_router(routes_assistant.entree)
 
     app.mount("/statique", StaticFiles(directory=STATIQUE), name="statique")
 

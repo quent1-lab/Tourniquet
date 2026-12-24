@@ -59,6 +59,14 @@ Le site s'installe depuis le navigateur, avec son icône et sans barre d'adresse
 
 Le site garde sur l'appareil ses propres fichiers et la dernière copie du suivi. Il s'ouvre donc aussitôt, se met à jour ensuite, et se consulte sans connexion ; il dit alors de quand date ce qu'il montre. Rien ne se coche hors connexion. La copie contient aussi les remarques et le bloc-notes : elle s'efface à la déconnexion, à faire sur un ordinateur partagé.
 
+## Relier un assistant
+
+Un assistant qui parle le protocole MCP peut lire le suivi et préparer le planning : « où en suis-je en cardiologie ? », « prévois-moi trois séances de QCM avant mercredi ». La carte Assistant du profil crée un accès et donne la commande à coller. Pour l'instant, seuls les comptes d'administration la voient, le temps de l'éprouver.
+
+On choisit ce que l'accès permet : lire, lire et préparer le planning, ou aussi valider des étapes. Les remarques et le bloc-notes restent à part, car ce que l'assistant lit part chez son fournisseur. Aucun accès ne touche au compte, aux réglages du profil, aux ajouts groupés ni à l'administration. Il dure un an et se retire à tout moment ; changer de mot de passe les retire tous.
+
+Le point d'entrée est `/mcp`, avec la clé dans l'en-tête `Authorization: Bearer`. Les assistants qui exigent une connexion OAuth ne peuvent pas encore s'y relier. L'objectif de la semaine se calcule à l'écran, l'assistant ne le voit pas : il connaît les partiels, les tours restants et les rythmes.
+
 ## Réglages du serveur
 
 | Variable | Rôle | Défaut |
@@ -90,7 +98,7 @@ Si un script met le site à jour tout seul, il peut signaler un échec avec `tou
 .venv/bin/ruff check
 ```
 
-Les règles du métier vivent dans `tourniquet/programme`, `tourniquet/suivi`, `tourniquet/profil`, `tourniquet/comptes` et `tourniquet/sauvegarde.py`, sans rien savoir du web. L'API (`tourniquet/web`) et la ligne de commande les appellent en disant qui agit. L'interface, dans `tourniquet/statique`, est en JavaScript sans étape de construction et ne passe que par l'API.
+Les règles du métier vivent dans `tourniquet/programme`, `tourniquet/suivi`, `tourniquet/profil`, `tourniquet/comptes` et `tourniquet/sauvegarde.py`, sans rien savoir du web. L'API (`tourniquet/web`), l'accès des assistants (`tourniquet/assistant`) et la ligne de commande les appellent en disant qui agit. L'interface, dans `tourniquet/statique`, est en JavaScript sans étape de construction et ne passe que par l'API.
 
 Pour ajouter un style de couleur, donnez ses jetons dans `statique/css/styles.css` et son nom dans `tourniquet/profil/service.py`.
 

@@ -9,8 +9,9 @@ from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.erreurs import Introuvable, Invalide
 from tourniquet.profil import service as profil
-from tourniquet.suivi.service import ECRIRE, LIRE, marquer, trouver_etape
+from tourniquet.suivi.service import LIRE, marquer, trouver_etape
 
+ECRIRE = "planning:ecrire"
 # Types de période et rythme proposé pour chacun.
 TYPES = {
     "stage": ("Stage", "moitie"),
@@ -67,7 +68,7 @@ def _seances(c, acteur: Acteur) -> list[dict]:
     ):
         lignes[seance_id].append(ligne_id)
     seances = c.execute(
-        sa.select(s.id, s.titre, s.jour, e.cle.label("etape"))
+        sa.select(s.id, s.titre, s.jour, e.cle.label("etape"), s.par_assistant)
         .outerjoin(t.etape, e.id == s.etape_id)
         .where(*a_moi)
         .order_by(s.jour, s.id)
@@ -184,6 +185,8 @@ def noter_seance(
         "jour": _date(jour),
         "etape_id": trouver_etape(c, acteur, etape) if etape else None,
     }
+    if ident is None:
+        valeurs["par_assistant"] = acteur.origine == "assistant"
     ident = _ecrire(c, acteur, t.seance, ident, valeurs)
     c.execute(t.seance_ligne.delete().where(t.seance_ligne.c.seance_id == ident))
     c.execute(
@@ -194,15 +197,15 @@ def noter_seance(
 
 
 def retirer_seance(c, acteur: Acteur, ident: int, retiree: bool = True) -> None:
-    marquer(c, acteur, t.seance, ident, retiree)
+    marquer(c, acteur, t.seance, ident, retiree, ECRIRE)
 
 
 def retirer_partiel(c, acteur: Acteur, ident: int, retire: bool = True) -> None:
-    marquer(c, acteur, t.partiel, ident, retire)
+    marquer(c, acteur, t.partiel, ident, retire, ECRIRE)
 
 
 def retirer_periode(c, acteur: Acteur, ident: int, retiree: bool = True) -> None:
-    marquer(c, acteur, t.periode, ident, retiree)
+    marquer(c, acteur, t.periode, ident, retiree, ECRIRE)
 
 
 def regler_rythmes(c, acteur: Acteur, items: dict[str, int]) -> None:

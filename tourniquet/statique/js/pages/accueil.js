@@ -96,7 +96,7 @@ export function dessiner() {
   /** La séance du jour prend la place des propositions. Un item prévu deux fois ne s'affiche qu'une fois. */
   function carteSeance(x, dejaVus) {
     const aide = el('p', { class: 'aide', 'aria-live': 'polite' });
-    bilans.push(() => { aide.textContent = bilanSeance(x); });
+    bilans.push(() => { aide.textContent = `${bilanSeance(x)}${x.par_assistant ? '. Préparée avec ton assistant.' : ''}`; });
     bilans.at(-1)();
     const lignes = x.items.filter(i => !dejaVus.has(i) && dejaVus.add(i));
     return el('section', { class: 'seance' }, el('h2', {}, `Prévu aujourd’hui : ${x.titre}`), aide,

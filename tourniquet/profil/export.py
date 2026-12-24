@@ -2,8 +2,7 @@
 
 import io
 from collections import defaultdict
-from datetime import date, datetime
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from datetime import date
 
 import sqlalchemy as sa
 import xlsxwriter
@@ -14,13 +13,6 @@ from tourniquet.planning import service as planning
 from tourniquet.programme import service as programmes
 
 PORTEE = "suivi:lire"
-
-
-def _jour(instant: datetime) -> date:
-    try:
-        return instant.astimezone(ZoneInfo("Europe/Paris")).date()
-    except ZoneInfoNotFoundError:  # système sans fuseaux
-        return instant.date()
 
 
 def classeur(c: sa.Connection, acteur: Acteur) -> bytes:
@@ -131,7 +123,7 @@ def _annales(c, acteur: Acteur):
         .order_by(m.ordre, a.annee, a.session, a.id)
     )
     colonnes = [("Module", 14), ("Année", 12), ("Session", 9), ("Note", 8), ("Sur", 8), ("Saisie le", 12)]
-    return colonnes, [[*x[:5], _jour(x.cree_le)] for x in lignes]
+    return colonnes, [[*x[:5], t.jour_local(x.cree_le)] for x in lignes]
 
 
 def _planning(c, acteur: Acteur):
@@ -175,7 +167,7 @@ def _notes(c, acteur: Acteur):
         .where(b.utilisateur_id == acteur.utilisateur_id, b.supprime_le.is_(None))
         .order_by(b.id.desc())
     )
-    return [("Écrite le", 12), ("Note", 90)], [[_jour(x.cree_le), x.texte] for x in lignes]
+    return [("Écrite le", 12), ("Note", 90)], [[t.jour_local(x.cree_le), x.texte] for x in lignes]
 
 
 def _historique(c, acteur: Acteur):
@@ -188,4 +180,4 @@ def _historique(c, acteur: Acteur):
         .order_by(m.id)
     )
     colonnes = [("Le", 12), ("N°", 6), ("Item", 60), ("Maîtrise", 16)]
-    return colonnes, [[_jour(x.le), x.numero, x.libelle, x.nom or "Plus évalué"] for x in lignes]
+    return colonnes, [[t.jour_local(x.le), x.numero, x.libelle, x.nom or "Plus évalué"] for x in lignes]

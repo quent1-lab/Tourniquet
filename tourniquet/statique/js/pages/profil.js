@@ -1,6 +1,7 @@
 import { enAttente } from '../actions.js';
 import { envoyer, lire } from '../api.js';
 import { carteComptes, carteProgramme, etatCopie, etatMiseAJour } from '../composants/administration.js';
+import { carteAssistant } from '../composants/assistant.js';
 import { barre } from '../composants/barre.js';
 import { carteInstallation } from '../composants/installation.js';
 import { carteAnnales, carteRevisions, carteStyle } from '../composants/reglages.js';
@@ -31,7 +32,7 @@ function carteCompte(compte, demarrer) {
       fait.textContent = '';
       await envoyer('/compte/mot-de-passe', valeurs);
       form.reset();
-      fait.textContent = 'Mot de passe changé. Tes autres appareils sont déconnectés.';
+      fait.textContent = 'Mot de passe changé. Tes autres appareils et tes assistants sont déconnectés.';
     },
   }));
   return el('section', { class: 'carte' }, el('h2', {}, compte.nom), el('p', { class: 'aide' }, compte.email),
@@ -75,12 +76,12 @@ function carteDonnees(demarrer) {
 export async function dessiner({ etat, demarrer }) {
   const { compte, version, source } = etat;
   await enAttente();
-  const [profil, administration] = await Promise.all([lire('/profil'), compte.role === 'admin' && Promise.all([carteComptes(compte), carteProgramme(), etatCopie(), etatMiseAJour()])]);
+  const [profil, administration] = await Promise.all([lire('/profil'), compte.role === 'admin' && Promise.all([carteComptes(compte), carteProgramme(), etatCopie(), etatMiseAJour(), carteAssistant()])]);
   return el('div', { class: 'profil' },
     el('div', {}, carteStyle(profil), carteRevisions(profil)),
-    el('div', {}, carteAnnales(profil), carteCompte(compte, demarrer), carteInstallation(), carteDonnees(demarrer)),
+    el('div', {}, carteAnnales(profil), carteCompte(compte, demarrer), administration && administration[4], carteInstallation(), carteDonnees(demarrer)),
     administration && administration.slice(0, 2).map(carte => el('div', {}, carte)),
-    administration && administration.slice(2),
+    administration && administration.slice(2, 4),
     el('p', { class: 'doux' }, `Tourniquet ${version}, logiciel libre sous licence AGPL. `,
       el('a', { href: source, rel: 'noreferrer', target: '_blank' }, 'Code source')));
 }

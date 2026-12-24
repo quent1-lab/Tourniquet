@@ -16,6 +16,7 @@ CSP = "; ".join(
     ]
 )
 SANS_EFFET = {"GET", "HEAD", "OPTIONS"}
+ENTREE_ASSISTANT = "/mcp"
 
 
 def adresse_ip(requete: Request, config: Config) -> str:
@@ -32,6 +33,8 @@ def meme_origine(requete: Request, config: Config) -> bool:
     origine = requete.headers.get("origin")
     if origine is not None:
         return origine == config.adresse
+    if requete.url.path == ENTREE_ASSISTANT:
+        return True  # hors d'un navigateur ; la clé, jamais envoyée toute seule, fait foi
     return requete.headers.get("sec-fetch-site") == "same-origin"
 
 
@@ -48,7 +51,7 @@ def proteger(app, config: Config) -> None:
         entetes["Referrer-Policy"] = "same-origin"
         if config.https:
             entetes["Strict-Transport-Security"] = "max-age=31536000"
-        if requete.url.path.startswith("/api/"):
+        if requete.url.path.startswith("/api/") or requete.url.path == ENTREE_ASSISTANT:
             entetes["Cache-Control"] = "no-store"
         else:
             entetes.setdefault("Cache-Control", "no-cache")

@@ -44,6 +44,17 @@ export const icone = nom => svg('svg', { viewBox: '0 0 24 24', fill: 'none', str
 export const $ = (selecteur, dans = document) => dans.querySelector(selecteur);
 export const large = () => matchMedia('(min-width:1000px)').matches;
 
+/** Le presse-papiers n'existe qu'en HTTPS ; sinon, le texte reste sélectionné et la copie se fait à l'ancienne. */
+export async function copier(saisie) {
+  saisie.select();
+  try {
+    await navigator.clipboard.writeText(saisie.value);
+    return true;
+  } catch {
+    return document.execCommand('copy');
+  }
+}
+
 /** Champ de saisie avec son étiquette. */
 export function champ(nom, etiquette, attributs = {}, aide = '') {
   return el('label', { class: 'champ' }, etiquette,

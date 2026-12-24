@@ -122,7 +122,14 @@ def lignes(moteur, programme):
 def test_seance_ajoutee_modifiee_retiree(faire, moi, lignes):
     a, b, d = lignes[:3]
     ident = faire(service.noter_seance, moi, " Cardio ", JOUR, [d, a, d], "qcm")
-    attendu = {"id": ident, "titre": "Cardio", "jour": JOUR, "etape": "qcm", "lignes": [d, a]}
+    attendu = {
+        "id": ident,
+        "titre": "Cardio",
+        "jour": JOUR,
+        "etape": "qcm",
+        "par_assistant": False,
+        "lignes": [d, a],
+    }
     assert faire(service.lire, moi)["seances"] == [attendu]
     faire(service.noter_seance, moi, "Cardio", JOUR, [b], None, ident)
     nouveau = attendu | {"etape": None, "lignes": [b]}
@@ -199,7 +206,12 @@ def test_deux_comptes_ne_partagent_rien(config, admin, programme, modules, ligne
     app, origine, u = creer_app(config), {"Origin": "http://testserver"}, "/api/v1/planning"
     partiel = {"nom": "A", "jour": "2026-02-05", "modules": {modules["M01"]: 2}}
     periode = {"type": "stage", "debut": "2026-01-05", "fin": "2026-01-18", "rythme": "moitie"}
-    seance = {"titre": "S", "jour": "2026-01-05", "etape": "qcm", "lignes": lignes[:2]}
+    seance = {
+        "titre": "S",
+        "jour": "2026-01-05",
+        "etape": "qcm",
+        "lignes": lignes[:2],
+    }
     with TestClient(app, headers=origine) as a, TestClient(app, headers=origine) as b:
         for client, email in ((a, "admin@exemple.fr"), (b, "b@exemple.fr")):
             client.post("/api/v1/connexion", json={"email": email, "mot_de_passe": MDP})

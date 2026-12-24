@@ -158,9 +158,10 @@ def deconnecter(c, jeton: str) -> None:
 
 
 def _remplacer_mot_de_passe(c, utilisateur_id: str, hache: str) -> str:
-    """Ferme toutes les sessions, annule les liens en cours, puis ouvre une session neuve."""
+    """Ferme toutes les sessions, retire les accès et les liens en cours, puis ouvre une session neuve."""
     c.execute(t.utilisateur.update().where(t.utilisateur.c.id == utilisateur_id).values(mot_de_passe=hache))
     c.execute(t.session.delete().where(t.session.c.utilisateur_id == utilisateur_id))
+    c.execute(t.acces.delete().where(t.acces.c.utilisateur_id == utilisateur_id))
     c.execute(t.lien_acces.delete().where(t.lien_acces.c.utilisateur_id == utilisateur_id))
     return _ouvrir_session(c, utilisateur_id)
 
