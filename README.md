@@ -62,7 +62,7 @@ Sur Internet, placez le site derrière un proxy qui gère HTTPS et limite la tai
 
 Tant que le site tourne, il copie sa base tous les quarts d'heure si quelque chose a changé, contrôle la copie et la range dans `donnees/sauvegardes`. Il garde toutes les copies du dernier jour, puis une par jour pendant un mois. `tourniquet sauvegarder` en fait une tout de suite ; celle-là n'expire pas avec le temps, et contient donc encore les comptes supprimés depuis. `tourniquet restaurer FICHIER --remplacer` met d'abord la base actuelle de côté. Après une restauration, tout le monde doit se reconnecter, et les comptes supprimés entre-temps ne reviennent pas. Une mise à jour (`tourniquet mettre-a-jour`) sauvegarde elle aussi la base avant d'y toucher.
 
-Une sauvegarde rangée sur la même machine disparaît avec elle. Copiez-la ailleurs.
+Une sauvegarde rangée sur la même machine disparaît avec elle. Copiez-la ailleurs, puis lancez `tourniquet noter-copie` sur le serveur : l'administration voit la date de la dernière copie en bas de son profil, en rouge au-delà de deux jours.
 
 ## Développement
 

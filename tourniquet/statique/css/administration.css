@@ -1,5 +1,6 @@
 /* Comptes et programme dans le profil, correction d'un item dans son volet. */
 .profil>.doux{grid-column:1/-1}
+.profil>.alerte{color:var(--erreur);font-weight:600}
 .inviter{margin-top:16px}
 .inviter form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:end}
 .inviter .champ{margin:0}

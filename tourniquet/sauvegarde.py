@@ -88,6 +88,23 @@ def sauvegarder(config: Config, motif: str = "manuelle", garder: int = GARDER) -
     return cible
 
 
+def noter_copie(config: Config) -> datetime:
+    """Une sauvegarde vient d'être rangée sur une autre machine."""
+    le = datetime.now(UTC)
+    config.dossier.mkdir(parents=True, exist_ok=True, mode=0o700)
+    provisoire = config.copie_externe.with_suffix(".tmp")
+    provisoire.write_text(le.isoformat())
+    provisoire.replace(config.copie_externe)
+    return le
+
+
+def derniere_copie(config: Config) -> datetime | None:
+    try:
+        return datetime.fromisoformat(config.copie_externe.read_text().strip()).astimezone(UTC)
+    except (FileNotFoundError, ValueError):
+        return None  # illisible vaut absente : mieux vaut une fausse alerte qu'un silence
+
+
 def trier(dossier: Path, maintenant: datetime) -> None:
     """Allège les copies automatiques, sauf la plus récente ; celles faites à la main restent.
 

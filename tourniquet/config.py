@@ -38,6 +38,11 @@ class Config:
         """Identifiants des comptes supprimés, hors de la base pour survivre à une restauration."""
         return self.dossier / "comptes-supprimes.txt"
 
+    @property
+    def copie_externe(self) -> Path:
+        """Date de la dernière sauvegarde rangée sur une autre machine."""
+        return self.dossier / "copie-externe.txt"
+
 
 def lire_config() -> Config:
     e = os.environ

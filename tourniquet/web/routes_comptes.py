@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Response
 from pydantic import BaseModel, Field
 
-from tourniquet import __version__
+from tourniquet import __version__, sauvegarde
 from tourniquet.base import ecriture, lecture
 from tourniquet.comptes import service
 from tourniquet.erreurs import NonConnecte
@@ -75,6 +75,12 @@ def mot_de_passe(corps: Changement, acteur: Connecte, ctx: Ctx, reponse: Respons
 def comptes(acteur: Connecte, ctx: Ctx):
     with lecture(ctx.moteur) as c:
         return service.lister(c, acteur)
+
+
+@routes.get("/admin/copie")
+def copie(acteur: Connecte, ctx: Ctx):
+    acteur.exiger_admin()
+    return {"le": sauvegarde.derniere_copie(ctx.config)}
 
 
 @routes.post("/admin/invitations")

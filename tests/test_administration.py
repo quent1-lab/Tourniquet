@@ -3,7 +3,7 @@ import sqlalchemy as sa
 from conftest import MDP, SYSTEME, importer
 from fastapi.testclient import TestClient
 
-from tourniquet import base
+from tourniquet import base, cli, sauvegarde
 from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.comptes import service as comptes
@@ -205,3 +205,22 @@ def test_items_par_l_api(moteur, programme, config, admin):
         assert [x["libelle"] for x in chef.get(f"{url}/retires").json()] == ["Autre"]
         assert chef.post(f"{url}/{i}/retablir").status_code == 204
         assert i in lire(moteur, programme)
+
+
+def test_copie_hors_du_serveur(config, admin, moteur, programme, monkeypatch):
+    url = "/api/v1/admin/copie"
+    with TestClient(creer_app(config), headers={"Origin": "http://testserver"}) as chef:
+        assert chef.get(url).status_code == 401
+        chef.post("/api/v1/connexion", json={"email": "admin@exemple.fr", "mot_de_passe": MDP})
+        assert chef.get(url).json() == {"le": None}
+        monkeypatch.setattr(cli, "lire_config", lambda: config)
+        assert cli.principal(["noter-copie"]) == 0
+        assert chef.get(url).json()["le"][:16] == sauvegarde.derniere_copie(config).isoformat()[:16]
+        config.copie_externe.write_text("abîmé")
+        assert chef.get(url).json() == {"le": None}
+
+        with base.ecriture(moteur) as c:
+            jeton = comptes.inviter(c, SYSTEME, "sacha@exemple.fr", programme)
+        session = comptes.accepter_invitation(moteur, jeton, "Sacha", MDP)
+        chef.cookies.clear()
+        assert chef.get(url, headers={"Cookie": f"session={session}"}).status_code == 403

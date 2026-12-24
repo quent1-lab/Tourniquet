@@ -76,6 +76,16 @@ export async function carteComptes(compte) {
     })), boite, liste);
 }
 
+/** Une sauvegarde restée sur le serveur disparaît avec lui : l'administration voit l'âge de la dernière copie sortie. */
+export async function etatCopie() {
+  const { le } = await lire('/admin/copie');
+  const alerte = !le || Date.now() - new Date(le) > 2 * JOUR;
+  const heure = le && new Date(le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return el('p', { class: alerte ? 'doux alerte' : 'doux' }, le
+    ? `Dernière copie des sauvegardes hors du serveur : ${quand(le).toLowerCase()} à ${heure}${alerte ? ', il y a plus de deux jours' : ''}.`
+    : 'Aucune copie des sauvegardes hors du serveur.');
+}
+
 export async function carteProgramme() {
   const retires = el('div');
   async function relire() {

@@ -142,6 +142,10 @@ def sauvegarder(config: Config, _) -> None:
     print(sauvegarde.sauvegarder(config))
 
 
+def noter_copie(config: Config, _) -> None:
+    print(f"Copie notée : {sauvegarde.noter_copie(config):%Y-%m-%d %H:%M} UTC")
+
+
 def restaurer(config: Config, a) -> None:
     ancienne = sauvegarde.restaurer(config, a.fichier, a.remplacer)
     print("Base restaurée." + (f" Copie de l'ancienne : {ancienne}" if ancienne else ""))
@@ -184,6 +188,7 @@ def _arguments() -> argparse.ArgumentParser:
     s = commande("supprimer-compte", supprimer_compte, "efface un compte et son avancement")
     s.add_argument("email")
     commande("sauvegarder", sauvegarder, "copie la base et contrôle la copie", False)
+    commande("noter-copie", noter_copie, "note qu'une sauvegarde vient d'être rangée ailleurs", False)
     s = commande("restaurer", restaurer, "remplace la base par une sauvegarde", False)
     s.add_argument("fichier", type=Path)
     s.add_argument("--remplacer", action="store_true", help="accepte de remplacer une base existante")
