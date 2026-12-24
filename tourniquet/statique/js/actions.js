@@ -8,7 +8,8 @@ let file = Promise.resolve();
 export const enAttente = () => file;
 
 function enregistrer(appel, revenir) {
-  file = file.then(appel).catch(erreur => {
+  memoire.gestes++;
+  file = file.then(appel).then(() => { dispatchEvent(new Event('enregistre')); }).catch(erreur => {
     revenir();
     dispatchEvent(new Event('redessiner'));
     barre(`Pas enregistré. ${erreur.message}`);
@@ -24,6 +25,7 @@ export const choisirStyle = (style, revenir) => enregistrer(() => remplacer('/pr
 
 /** Un changement qui touche plus que l'écran en cours, à son tour dans la file. L'écran attend la réponse, puis tout se relit. */
 function enLot(appel) {
+  memoire.gestes++;
   const fait = file.then(appel);
   file = fait.catch(() => {}); // l'erreur revient à l'appelant
   return fait.then(rendu => { oublier(); return rendu; });

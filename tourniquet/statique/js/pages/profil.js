@@ -1,6 +1,7 @@
 import { enAttente } from '../actions.js';
 import { envoyer, lire } from '../api.js';
 import { carteComptes, carteProgramme, etatCopie, etatMiseAJour } from '../composants/administration.js';
+import { barre } from '../composants/barre.js';
 import { carteInstallation } from '../composants/installation.js';
 import { carteAnnales, carteRevisions, carteStyle } from '../composants/reglages.js';
 import { $, champ, el, formulaire } from '../dom.js';
@@ -37,8 +38,12 @@ function carteCompte(compte, demarrer) {
     el('div', { class: 'rangee' }, deplier('Changer le mot de passe', motDePasse),
       el('button', { type: 'button', class: 'second', async onclick() {
         await enAttente();
-        await envoyer('/deconnexion');
-        await demarrer();
+        try {
+          await envoyer('/deconnexion');
+        } catch (erreur) {
+          return barre(`Pas déconnecté. ${erreur.message}`);
+        }
+        return demarrer();
       } }, 'Se déconnecter')),
     motDePasse);
 }

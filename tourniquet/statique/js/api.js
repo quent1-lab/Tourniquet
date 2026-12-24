@@ -6,6 +6,12 @@ let deconnecte = () => {};
 /** Appelé quand la session a expiré en cours d'usage. */
 export const quandDeconnecte = f => { deconnecte = f; };
 
+let reseau = () => {};
+/** Appelé à chaque échange : vrai si le serveur a répondu. */
+export const quandReseau = f => { reseau = f; };
+
+const PANNE = [502, 503, 504]; // le site redémarre derrière son proxy
+
 async function appeler(methode, chemin, corps) {
   let reponse;
   try {
@@ -15,9 +21,10 @@ async function appeler(methode, chemin, corps) {
       body: corps && JSON.stringify(corps),
       keepalive: methode !== 'GET' && JSON.stringify(corps ?? '').length < 50_000, // part même si la page se ferme
     });
-  } catch {
-    throw new ErreurApi('reseau', 'Le serveur ne répond pas. Vérifie ta connexion.');
-  }
+  } catch { /* sans réponse, voir juste après */ }
+  const joint = Boolean(reponse) && !PANNE.includes(reponse.status);
+  reseau(joint);
+  if (!joint) throw new ErreurApi('reseau', 'Le serveur ne répond pas. Vérifie ta connexion.');
   if (reponse.status === 204) return null;
   const donnees = await reponse.json().catch(() => ({}));
   if (reponse.ok) return donnees;

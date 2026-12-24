@@ -1,3 +1,6 @@
+import json
+import re
+import shutil
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +16,7 @@ from tourniquet.base import schema as t
 from tourniquet.comptes import secrets, service
 from tourniquet.config import Config
 from tourniquet.erreurs import Conflit, Introuvable, NonConnecte, TropDeTentatives
-from tourniquet.web import creer_app
+from tourniquet.web import application, creer_app
 
 ORIGINE = {"Origin": "http://testserver"}
 
@@ -209,6 +212,25 @@ def test_le_site_s_installe(client):
         png = client.get(adresse).content
         assert "x".join(str(int.from_bytes(png[k : k + 4])) for k in (16, 20)) == taille
     assert 'rel="manifest"' in page and 'rel="apple-touch-icon"' in page
+
+
+def test_fichiers_gardes_sur_l_appareil(client, monkeypatch, tmp_path):
+    """Tous les fichiers de la page y sont, rien des données ; un fichier modifié change la version."""
+    r = client.get("/sw.js")
+    assert (
+        r.headers["content-type"].startswith("text/javascript") and r.headers["cache-control"] == "no-cache"
+    )
+    tete = r.text.splitlines()[0]
+    adresses = json.loads(tete[tete.index("[") : -1])
+    assert all(client.get(a).status_code == 200 for a in adresses)
+    assert set(re.findall(r'(?:src|href)="(/[^"]*)"', client.get("/").text)) <= set(adresses)
+    assert not [a for a in adresses if a.startswith("/api")]
+    copie = tmp_path / "statique"
+    shutil.copytree(application.STATIQUE, copie)
+    monkeypatch.setattr(application, "STATIQUE", copie)
+    assert client.get("/sw.js").text == r.text
+    (copie / "js/dom.js").write_text("// autre")
+    assert client.get("/sw.js").text.splitlines()[0] != tete
 
 
 def test_cookie_https(moteur, config, tmp_path, admin):

@@ -1,12 +1,14 @@
 """Assemblage de l'application."""
 
+import hashlib
+import json
 import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.gzip import GZipMiddleware
 
@@ -27,6 +29,21 @@ STATUTS = {
     "conflit": 409,
     "trop_de_tentatives": 429,
 }
+
+
+def _sw() -> str:
+    """Le script qui garde le site sur l'appareil, avec la liste des fichiers et leur empreinte commune."""
+    fichiers = sorted(f for f in STATIQUE.rglob("*") if f.is_file())
+    empreinte = hashlib.sha256()
+    for f in fichiers:
+        empreinte.update(f"{f.name}:{f.stat().st_size}:".encode() + f.read_bytes())
+    servis = {"index.html", "sw.js"}
+    adresses = [
+        "/",
+        *(f"/statique/{f.relative_to(STATIQUE).as_posix()}" for f in fichiers if f.name not in servis),
+    ]
+    tete = f"const VERSION = '{empreinte.hexdigest()[:12]}', FICHIERS = {json.dumps(adresses)};\n"
+    return tete + (STATIQUE / "sw.js").read_text()
 
 
 def creer_app(config: Config | None = None) -> FastAPI:
@@ -65,6 +82,10 @@ def creer_app(config: Config | None = None) -> FastAPI:
         app.include_router(module.routes, prefix="/api/v1")
 
     app.mount("/statique", StaticFiles(directory=STATIQUE), name="statique")
+
+    @app.get("/sw.js")
+    def fichiers_gardes():
+        return Response(_sw(), media_type="text/javascript")
 
     @app.get("/")
     def accueil():

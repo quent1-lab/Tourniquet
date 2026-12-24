@@ -21,7 +21,7 @@ export function carteInstallation() {
   } }, 'Installer');
   addEventListener('installable', () => { bouton.hidden = false; }, { once: true });
   return el('section', { class: 'carte installation' }, el('h2', {}, 'Sur ton téléphone'),
-    el('p', { class: 'aide' }, 'Tourniquet s’ouvre comme une application, avec son icône. Une connexion reste nécessaire.'),
+    el('p', { class: 'aide' }, 'Tourniquet s’ouvre comme une application, avec son icône. Sans connexion, tu peux consulter mais pas cocher.'),
     el('dl', {}, el('dt', {}, 'iPhone'), el('dd', {}, 'Partager, puis «\u00a0Sur l’écran d’accueil\u00a0».'),
       el('dt', {}, 'Android'), el('dd', {}, 'Menu du navigateur, puis «\u00a0Installer\u00a0» ou «\u00a0Ajouter à l’écran d’accueil\u00a0».')),
     bouton);

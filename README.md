@@ -55,7 +55,9 @@ La même page donne toutes ses données dans un classeur Excel, et permet de sup
 
 ## Sur téléphone
 
-Le site s'installe depuis le navigateur, avec son icône et sans barre d'adresse. Sur iPhone : Partager, puis « Sur l'écran d'accueil ». Sur Android : menu du navigateur, puis « Installer » ; il faut pour cela que le site soit servi en HTTPS. Rien n'est gardé sur le téléphone, une connexion reste donc nécessaire.
+Le site s'installe depuis le navigateur, avec son icône et sans barre d'adresse. Sur iPhone : Partager, puis « Sur l'écran d'accueil ». Sur Android : menu du navigateur, puis « Installer » ; il faut pour cela que le site soit servi en HTTPS.
+
+Le site garde sur l'appareil ses propres fichiers et la dernière copie du suivi. Il s'ouvre donc aussitôt, se met à jour ensuite, et se consulte sans connexion ; il dit alors de quand date ce qu'il montre. Rien ne se coche hors connexion. La copie contient aussi les remarques et le bloc-notes : elle s'efface à la déconnexion, à faire sur un ordinateur partagé.
 
 ## Réglages du serveur
 

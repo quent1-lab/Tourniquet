@@ -7,20 +7,28 @@ export let modules = [];
 export let notes = [];
 export let planning = null; // partiels, périodes, rythmes et types de période ; les calculs sont dans objectifs.js
 /** Dernier item travaillé : c'est lui que l'accueil propose de reprendre. */
-export const memoire = { dernier: null, lu: 0 };
+export const memoire = { dernier: null, lu: 0, gestes: 0 }; // gestes : combien de changements depuis l'ouverture
 const parId = new Map();
 let brut = '';
 
 export const oublier = () => { R = null; brut = ''; };
 export const item = id => parId.get(id);
 
+export const telecharger = () => Promise.all([lire('/programme'), lire('/suivi'), lire('/planning')]);
+
 /** Lit le serveur. Rend vrai si quelque chose a changé depuis la dernière lecture. */
 export async function charger() {
-  const [programme, suivi, plan] = await Promise.all([lire('/programme'), lire('/suivi'), lire('/planning')]);
-  const nouveau = JSON.stringify([programme, suivi, plan]);
+  const donnees = await telecharger();
   memoire.lu = Date.now();
+  return installer(donnees);
+}
+
+/** Met en mémoire ce que le serveur, ou la copie de l'appareil, a donné. */
+export function installer(donnees) {
+  const nouveau = JSON.stringify(donnees);
   if (R && nouveau === brut) return false;
   brut = nouveau;
+  const [programme, suivi, plan] = donnees;
   R = programme.reglages;
   parId.clear();
   semestres = programme.semestres;
@@ -49,6 +57,22 @@ export async function charger() {
   planning = plan;
   memoire.dernier = parId.get(suivi.dernier) ?? null;
   return true;
+}
+
+/** Les données telles que le serveur les donnerait maintenant, changements récents compris. Rien si tout est à relire. */
+export function instantane() {
+  if (!R) return null;
+  const [programme, suivi, plan] = JSON.parse(brut);
+  for (const i of parId.values()) {
+    suivi.etapes[i.id] = { ...suivi.etapes[i.id], ...i.faits };
+    suivi.niveaux[i.id] = i.niveau;
+    suivi.remarques[i.id] = i.remarque;
+  }
+  suivi.annales = modules.flatMap(m => Object.entries(m.annales).flatMap(([cle, l]) => {
+    const [annee, session] = cle.split('|');
+    return l.map(n => ({ ...n, module: m.id, annee, session: Number(session) }));
+  }));
+  return [programme, { ...suivi, notes, dernier: memoire.dernier?.id ?? null }, plan];
 }
 
 // --- Dates : celles de l'étudiant, pas celles du serveur ---

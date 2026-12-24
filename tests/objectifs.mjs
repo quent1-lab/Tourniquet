@@ -34,6 +34,23 @@ const faits = (k, jour, prefixe = 'A', debut = 1) => Object.fromEntries(Array.fr
 const PARTIEL = { jour: '2026-02-02', modules: { A: 1 } };
 
 const essais = {
+  async 'la copie gardée contient les derniers gestes'() {
+    await monde({ etapes: { A1: [['2026-01-04'], []] }, dernier: 'A1' });
+    suivi.item('A1').faits.qcm.push(JOUR);
+    suivi.item('A2').remarque = 'à voir';
+    suivi.item('A2').niveau = 'acquis';
+    suivi.modules[0].annales['2025|2'] = [{ id: 7, note: 12 }];
+    suivi.memoire.dernier = suivi.item('A2');
+    const copie = JSON.parse(JSON.stringify(suivi.instantane()));
+    await monde({});
+    assert.deepEqual(suivi.item('A1').faits.qcm, []);
+    suivi.installer(copie);
+    assert.deepEqual(suivi.item('A1').faits, { fiche: ['2026-01-04'], qcm: [JOUR] });
+    assert.deepEqual([suivi.item('A2').remarque, suivi.item('A2').niveau, suivi.memoire.dernier.id], ['à voir', 'acquis', 'A2']);
+    assert.equal(suivi.modules[0].annales['2025|2'][0].note, 12);
+    suivi.oublier();
+    assert.equal(suivi.instantane(), null);
+  },
   async 'une séance est faite par l’étape prévue, le jour dit ou après'() {
     const seance = (etape, lignes) => ({ id: 1, titre: 'S', jour: '2026-01-05', etape, lignes });
     const etapes = { A1: [['2026-01-04'], ['2026-01-05']], A2: [['2026-01-06'], []], A3: [[null], [null]] };
