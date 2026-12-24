@@ -1,15 +1,19 @@
 // Fenêtres du planning : ajouter ou modifier un partiel ou une période, voir un jour, régler son rythme.
 import { ajouterAuPlanning, modifierAuPlanning, reglerRythmes, remettreAuPlanning, retirerDuPlanning } from '../actions.js';
 import { $, champ, el, formulaire, icone, remplir } from '../dom.js';
-import { faitsParJour, plus, rythme, semestreCourant, vises } from '../objectifs.js';
+import { faitsParJour, plus, prevuFait, rythme, seancesDu, semestreCourant, vises } from '../objectifs.js';
 import { aujourdhui, court, modules, planning, pluriel, R, semestres } from '../suivi.js';
 import { changer, fermerBarre } from './barre.js';
+import { choixItems, itemsChoisis } from './choix.js';
 import { couleur } from './module.js';
 import { demain, jourLong, nomType } from './semaine.js';
 
 const volet = $('dialog');
 const DUREE = 6; // jours proposés après le premier, pour une période
 const PARTIEL = 'partiel';
+const SEANCE = 'seance';
+const GENRES = { [PARTIEL]: 'partiels', [SEANCE]: 'seances' };
+const genreDe = type => GENRES[type] ?? 'periodes';
 
 function ouvrir(titre, ...contenu) {
   volet.className = 'pop';
@@ -29,17 +33,20 @@ function ouvrir(titre, ...contenu) {
 const radios = (nom, etiquette, choix, valeur) => el('div', { class: 'radios', role: 'radiogroup', 'aria-label': etiquette }, choix.map(([cle, texte]) =>
   el('label', {}, el('input', { type: 'radio', name: nom, value: cle, checked: String(cle) === String(valeur) }), el('span', {}, texte))));
 
-const typesPossibles = () => [{ cle: PARTIEL, nom: 'Partiel' }, ...planning.types];
+const typesPossibles = () => [{ cle: SEANCE, nom: 'Séance' }, { cle: PARTIEL, nom: 'Partiel' }, ...planning.types];
 const choixType = (courant, types, choisir) => el('div', { class: 'types' }, types.map(t =>
   el('button', { type: 'button', class: `ty ${t.cle}`, 'aria-pressed': courant && String(t.cle === courant), onclick: () => choisir(t.cle) }, el('i'), t.nom)));
 
 const corpsPartiel = p => ({ nom: p.nom, jour: p.jour, modules: p.modules });
 const corpsPeriode = p => ({ type: p.type, debut: p.debut, fin: p.fin, rythme: p.rythme });
 
+const corpsSeance = s => ({ titre: s.titre, jour: s.jour, etape: s.etape, lignes: s.lignes });
+const CORPS = { partiels: corpsPartiel, periodes: corpsPeriode, seances: corpsSeance };
+
 /** Enregistre un ajout ou un changement, avec de quoi l'annuler. */
 async function garder(genre, corps, avant, nom) {
   if (avant) {
-    const ancien = genre === 'partiels' ? corpsPartiel(avant) : corpsPeriode(avant);
+    const ancien = CORPS[genre](avant);
     await changer(() => modifierAuPlanning(genre, avant.id, corps), `${nom} : modifié`, () => modifierAuPlanning(genre, avant.id, ancien));
   } else {
     let id;
@@ -76,6 +83,12 @@ function champsPartiel(p) {
   ];
 }
 
+const champsSeance = s => [
+  el('div', { class: 'duo' }, champ('titre', 'Titre', { maxlength: 60, value: s.titre }), champ('jour', 'Date', { type: 'date', value: s.jour })),
+  el('div', { class: 'etapes' }, radios('etape', 'À faire', [['', 'Tour entier'], ...R.etapes.map(e => [e.cle, e.nom])], s.etape ?? '')),
+  choixItems(s.lignes),
+];
+
 const nomRythme = r => (r.items ? `${r.nom}, ${r.items}` : r.nom);
 const champsPeriode = p => [
   el('div', { class: 'duo' }, champ('debut', 'Du', { type: 'date', value: p.debut }), champ('fin', 'Au', { type: 'date', value: p.fin })),
@@ -83,52 +96,68 @@ const champsPeriode = p => [
     el('p', { class: 'aide' }, 'En items par semaine, au plus.')),
 ];
 
-/** `x` : un partiel ou une période à modifier. Sans `id`, c'est un ajout ; sans `type`, il se choisit d'abord. */
+/** `x` : un élément à modifier. Sans `id`, c'est un ajout ; sans `type`, il se choisit d'abord. */
+const NOMS = { [PARTIEL]: 'Partiel', [SEANCE]: 'Séance' };
 export function ouvrirElement(type, x = {}, { ajoute = () => {} } = {}) {
   const neuf = !x.id;
-  const titre = neuf ? 'Ajouter au planning' : type === PARTIEL ? 'Partiel' : nomType(type);
-  const types = neuf ? typesPossibles() : type === PARTIEL ? [] : planning.types;
-  const premier = x.jour ?? x.debut ?? demain();
+  const titre = neuf ? 'Ajouter au planning' : NOMS[type] ?? nomType(type);
+  const types = neuf ? typesPossibles() : NOMS[type] ? [] : planning.types;
+  const premier = x.jour ?? x.debut ?? (type === SEANCE ? aujourdhui() : demain());
   // Changer de type garde les dates déjà saisies.
   const changerType = cle => {
     const saisi = $('form', volet) ? Object.fromEntries(new FormData($('form', volet))) : {};
-    const debut = saisi.debut || saisi.jour || premier;
-    const fin = saisi.fin || x.fin || plus(debut, DUREE);
-    ouvrirElement(cle, { id: x.id, avant: x.avant ?? (x.id ? x : null), nom: saisi.nom, jour: debut, debut, fin: fin < debut ? plus(debut, DUREE) : fin }, { ajoute });
+    const debut = saisi.debut || saisi.jour || (x.jour ?? x.debut); // sans date choisie, chaque type propose la sienne
+    const fin = saisi.fin || x.fin || (debut && plus(debut, DUREE));
+    ouvrirElement(cle, { id: x.id, avant: x.avant ?? (x.id ? x : null), nom: saisi.nom, titre: saisi.titre, etape: saisi.etape, lignes: saisi.etape === undefined ? x.lignes : itemsChoisis(volet), jour: debut, debut, fin: fin < debut ? plus(debut, DUREE) : fin }, { ajoute });
   };
   const choix = types.length > 0 && choixType(type, types, changerType);
   if (!type) return ouvrir(titre, el('p', { class: 'aide' }, 'Que veux-tu ajouter ?'), choix);
   const avant = x.avant ?? (neuf ? null : x);
   const partiel = type === PARTIEL;
-  const valeurs = partiel ? { id: x.id, nom: x.nom || 'Partiels', jour: x.jour > aujourdhui() || !neuf ? x.jour : demain(), modules: x.modules ?? {} }
+  const seance = type === SEANCE;
+  const valeurs = seance ? { ...x, titre: x.titre || 'Révision', jour: premier, lignes: x.lignes ?? [] } : partiel ? { id: x.id, nom: x.nom || 'Partiels', jour: x.jour > aujourdhui() || !neuf ? x.jour : demain(), modules: x.modules ?? {} }
     : { ...x, debut: premier, fin: x.fin ?? plus(premier, DUREE), rythme: x.rythme ?? planning.types.find(t => t.cle === type).rythme };
   const form = formulaire({
-    champs: partiel ? champsPartiel(valeurs) : champsPeriode(valeurs),
+    champs: seance ? champsSeance(valeurs) : partiel ? champsPartiel(valeurs) : champsPeriode(valeurs),
     bouton: neuf ? 'Ajouter' : 'Enregistrer',
-    async envoyer(v) {
-      const corps = partiel ? { nom: v.nom, jour: v.jour, modules: Object.fromEntries(modules.map(m => [m.id, Number(v[`m-${m.id}`] ?? 0)]).filter(([, n]) => n)) }
+    async envoyer(v, saisie) {
+      const corps = seance ? { titre: v.titre, jour: v.jour, etape: v.etape || null, lignes: itemsChoisis(saisie) } : partiel ? { nom: v.nom, jour: v.jour, modules: Object.fromEntries(modules.map(m => [m.id, Number(v[`m-${m.id}`] ?? 0)]).filter(([, n]) => n)) }
         : { type, debut: v.debut, fin: v.fin, rythme: v.rythme };
-      await garder(partiel ? 'partiels' : 'periodes', corps, avant, partiel ? v.nom : nomType(type));
+      await garder(genreDe(type), corps, avant, v.titre ?? v.nom ?? nomType(type));
       if (neuf) ajoute(corps.jour ?? corps.debut);
     },
   });
-  if (!neuf) form.append(boutonRetirer(partiel ? 'partiels' : 'periodes', x, partiel ? x.nom : nomType(type)));
+  if (!neuf) form.append(boutonRetirer(genreDe(type), avant, avant.titre ?? avant.nom ?? nomType(type)));
   return ouvrir(titre, choix, form);
 }
+
+export const bilanSeance = s => {
+  const n = s.items.filter(i => prevuFait(s, i)).length;
+  const etape = R.etapes.find(e => e.cle === s.etape)?.nom ?? 'Tour entier';
+  return `${etape}, ${n ? `${n} ${n > 1 ? 'faits' : 'fait'} sur ${s.items.length}` : pluriel(s.items.length, 'item')}`;
+};
+
+const blocSeance = (s, options) => el('div', {},
+  el('div', { class: 'titre' }, el('h3', {}, s.titre), el('button', { type: 'button', class: 'lien', onclick: () => ouvrirElement(SEANCE, s, options) }, 'Modifier')),
+  el('p', { class: 'aide' }, bilanSeance(s)),
+  el('ul', { class: 'dujour' }, s.items.map(i => el('li', { class: 'pm', ...couleur(i.module) },
+    el('span', { class: 'pas' }, i.numero ?? '?'), el('span', {}, i.libelle, prevuFait(s, i) && el('small', {}, 'Fait'))))));
 
 /** Ce qui est fait et prévu un jour donné, et de quoi ajouter à partir de lui. */
 export function ouvrirJour(jour, prevus, options) {
   const partiels = planning.partiels.filter(p => p.jour === jour);
   const faits = faitsParJour()[jour] ?? [];
-  if (partiels.length === 1 && !faits.length) return ouvrirElement(PARTIEL, partiels[0], options);
-  const types = typesPossibles().filter(t => t.cle !== PARTIEL || jour > aujourdhui());
+  const seances = seancesDu(jour);
+  if (partiels.length === 1 && !faits.length && !seances.length) return ouvrirElement(PARTIEL, partiels[0], options);
+  const types = typesPossibles().filter(t => (t.cle === PARTIEL ? jour > aujourdhui() : t.cle !== SEANCE || jour >= aujourdhui()));
   return ouvrir(jourLong(jour),
     partiels.map(p => el('button', { type: 'button', class: 'ty partiel', onclick: () => ouvrirElement(PARTIEL, p, options) }, el('i'), p.nom)),
+    ...seances.map(s => blocSeance(s, options)),
     faits.length > 0 && el('div', {}, el('h3', {}, `${pluriel(faits.length, 'item')} ${faits.length > 1 ? 'faits' : 'fait'}`),
       el('ul', { class: 'dujour' }, faits.map(({ item, tour }) => el('li', { class: 'pm', ...couleur(item.module) },
         el('span', { class: 'pas' }, court(item.module)), el('span', {}, item.libelle, el('small', {}, `Tour ${tour}`)))))),
     prevus > 0 ? el('p', {}, `Environ ${pluriel(prevus, 'item')}${jour === aujourdhui() ? ' encore' : ''}, ceux que tu veux.`)
-      : !faits.length && !partiels.length && el('p', { class: 'aide' }, 'Rien ce jour-là.'),
+      : !faits.length && !partiels.length && !seances.length && el('p', { class: 'aide' }, 'Rien ce jour-là.'),
     el('div', {}, el('h3', {}, 'Ajouter à partir de ce jour'),
       choixType(null, types, cle => ouvrirElement(cle, { jour, debut: jour, fin: plus(jour, DUREE) }, options))));
 }

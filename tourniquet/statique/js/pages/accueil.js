@@ -1,13 +1,14 @@
 import { evaluer } from '../actions.js';
 import { blocNotes } from '../composants/blocnotes.js';
+import { bilanSeance } from '../composants/calendrier.js';
 import { detailOuvert, ouvrirDetail } from '../composants/detail.js';
 import { validerEtape } from '../composants/gestes.js';
 import { ligneItem, peindre } from '../composants/item.js';
 import { blocModule, couleur, majModule, reperes } from '../composants/module.js';
 import { carteSemaine, jourCourt } from '../composants/semaine.js';
 import { $, el } from '../dom.js';
-import { aFaireDabord, cible, moduleCourant, reste, semestreCourant } from '../objectifs.js';
-import { avancement, commence, pluriel, pourcent, R, sessionsFaites, sessionsPrevues, solide, tours, toursFaits } from '../suivi.js';
+import { aFaireDabord, cible, moduleCourant, reste, seancesDu, semestreCourant } from '../objectifs.js';
+import { aujourdhui, avancement, commence, pluriel, pourcent, R, sessionsFaites, sessionsPrevues, solide, tours, toursFaits } from '../suivi.js';
 import { preparer } from './semestre.js';
 
 export const titre = 'Accueil';
@@ -67,6 +68,7 @@ export function dessiner() {
     majModule(m, reprendre, i.module === m ? tourAvant : 0);
     $('.semaine', page).replaceWith(carteSemaine());
     $('.lesmods', page).replaceWith(carteModules(s));
+    for (const maj of bilans) maj();
     clearTimeout(plusTard);
     plusTard = setTimeout(renouveler, REPIT);
   }
@@ -74,7 +76,7 @@ export function dessiner() {
   const gestes = {
     evaluer(i, cle) { evaluer(i, cle); apres(i); },
     detail(i, versRemarque) { ouvrirDetail(i, tourAvant => apres(i, tourAvant), versRemarque); },
-    valider(i, etape) { validerEtape(i, etape, { ligne: $(`.item[data-id="${i.id}"]`, idees), apres: tourAvant => apres(i, tourAvant) }); },
+    valider(i, etape) { validerEtape(i, etape, { ligne: $(`.item[data-id="${i.id}"]`, page), apres: tourAvant => apres(i, tourAvant) }); },
   };
 
   function proposer() {
@@ -91,10 +93,23 @@ export function dessiner() {
     if (clavier) $('.et:enabled', idees)?.focus({ preventScroll: true });
   }
 
+  /** La séance du jour prend la place des propositions. Un item prévu deux fois ne s'affiche qu'une fois. */
+  function carteSeance(x, dejaVus) {
+    const aide = el('p', { class: 'aide', 'aria-live': 'polite' });
+    bilans.push(() => { aide.textContent = bilanSeance(x); });
+    bilans.at(-1)();
+    const lignes = x.items.filter(i => !dejaVus.has(i) && dejaVus.add(i));
+    return el('section', { class: 'seance' }, el('h2', {}, `Prévu aujourd’hui : ${x.titre}`), aide,
+      lignes.map(i => el('div', { class: 'pm', ...couleur(i.module) }, ligneItem(i, gestes, true))));
+  }
+
+  const bilans = [];
+  const vus = new Set();
+  const seances = seancesDu(aujourdhui()).map(x => carteSeance(x, vus));
   const idees = el('section', { class: 'idees' });
-  proposer();
+  if (!seances.length) proposer();
   const page = el('div', { class: 'acc' },
     el('div', { class: 'cal' }, blocModule(m, reprendre), blocNotes()),
-    el('div', { class: 'defile' }, carteSemaine(), carteModules(s), idees));
+    el('div', { class: 'defile' }, seances, carteSemaine(), carteModules(s), !seances.length && idees));
   return page;
 }

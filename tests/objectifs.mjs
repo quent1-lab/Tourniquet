@@ -14,7 +14,7 @@ const suivi = await import(`${dossier}suivi.js`);
 const o = await import(`${dossier}objectifs.js`);
 
 /** Deux semestres : A (n items) et B (10) au premier, C (10) au second. Les étapes : { item: [fiche, qcm] }. */
-async function monde({ n = 40, etapes = {}, niveaux = {}, partiels = [], periodes = [], rythmes = RYTHMES, semestre = null, dernier = null }) {
+async function monde({ n = 40, etapes = {}, niveaux = {}, partiels = [], periodes = [], rythmes = RYTHMES, seances = [], semestre = null, dernier = null }) {
   const module = (id, k) => ({ id, nom: id, numero: 1, teinte: 0, ton: 'base',
     items: Array.from({ length: k }, (_, i) => ({ id: `${id}${i + 1}`, numero: i, libelle: 'x', colleges: [] })) });
   const reponses = {
@@ -23,7 +23,7 @@ async function monde({ n = 40, etapes = {}, niveaux = {}, partiels = [], periode
     '/api/v1/suivi': { etapes: Object.fromEntries(Object.entries(etapes).map(([i, [fiche, qcm]]) => [i, { fiche, qcm }])),
       niveaux, remarques: {}, annales: [], notes: [], dernier },
     '/api/v1/planning': { partiels: partiels.map((p, id) => ({ id, nom: 'P', ...p })), periodes: periodes.map((p, id) => ({ id, type: 'stage', ...p })),
-      rythmes, types: [] },
+      seances, rythmes, types: [] },
   };
   globalThis.fetch = async url => ({ ok: true, status: 200, json: async () => structuredClone(reponses[url]) });
   await suivi.charger();
@@ -34,6 +34,17 @@ const faits = (k, jour, prefixe = 'A', debut = 1) => Object.fromEntries(Array.fr
 const PARTIEL = { jour: '2026-02-02', modules: { A: 1 } };
 
 const essais = {
+  async 'une séance est faite par l’étape prévue, le jour dit ou après'() {
+    const seance = (etape, lignes) => ({ id: 1, titre: 'S', jour: '2026-01-05', etape, lignes });
+    const etapes = { A1: [['2026-01-04'], ['2026-01-05']], A2: [['2026-01-06'], []], A3: [[null], [null]] };
+    await monde({ etapes, seances: [seance('qcm', ['A1', 'A2', 'parti']), seance(null, ['A1', 'A2', 'A3']), seance('masquee', ['A1'])] });
+    const [qcm, tour, masquee] = o.seancesDu('2026-01-05');
+    const vus = s => s.items.map(i => o.prevuFait(s, i));
+    assert.deepEqual(vus(qcm), [true, false]);
+    assert.deepEqual(vus(tour), [true, false, false]);
+    assert.deepEqual(vus(masquee), [true]);
+    assert.deepEqual(o.seancesDu('2026-01-06'), []);
+  },
   async 'réparti également, sans rien perdre'() {
     await monde({ partiels: [PARTIEL] });
     assert.deepEqual(totaux(o.repartir()), [10, 10, 10, 10]);

@@ -1,4 +1,4 @@
-"""Partiels, périodes et rythmes d'une personne. Les objectifs s'en déduisent à l'écran."""
+"""Partiels, périodes, séances et rythmes d'une personne. Les objectifs s'en déduisent à l'écran."""
 
 from collections import defaultdict
 from datetime import date, timedelta
@@ -9,7 +9,7 @@ from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.erreurs import Introuvable, Invalide
 from tourniquet.profil import service as profil
-from tourniquet.suivi.service import ECRIRE, LIRE, marquer
+from tourniquet.suivi.service import ECRIRE, LIRE, marquer, trouver_etape
 
 # Types de période et rythme proposé pour chacun.
 TYPES = {
@@ -17,7 +17,7 @@ TYPES = {
     "vacances": ("Vacances", "aucun"),
     "revisions": ("Révisions", "renforce"),
 }
-ITEMS_MAX, NOM_MAX = 200, 60
+ITEMS_MAX, NOM_MAX, SEANCE_MAX = 200, 60, 50
 HORIZON = timedelta(days=3 * 366)
 
 
@@ -48,9 +48,32 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     return {
         "partiels": [dict(x) | {"modules": modules[x["id"]]} for x in partiels],
         "periodes": [dict(x) for x in periodes],
+        "seances": _seances(c, acteur),
         "rythmes": _rythmes(c, acteur),
         "types": [{"cle": cle, "nom": nom, "rythme": rythme} for cle, (nom, rythme) in TYPES.items()],
     }
+
+
+def _seances(c, acteur: Acteur) -> list[dict]:
+    s, sl, li, e = t.seance.c, t.seance_ligne.c, t.ligne.c, t.etape.c
+    a_moi = (s.utilisateur_id == acteur.utilisateur_id, s.supprime_le.is_(None))
+    lignes: dict = defaultdict(list)
+    for seance_id, ligne_id in c.execute(
+        sa.select(sl.seance_id, sl.ligne_id)
+        .join(t.seance, s.id == sl.seance_id)
+        .join(t.ligne, li.id == sl.ligne_id)
+        .where(*a_moi, li.programme_id == acteur.programme_id, li.archive_le.is_(None))
+        .order_by(sl.seance_id, sl.rang)
+    ):
+        lignes[seance_id].append(ligne_id)
+    seances = c.execute(
+        sa.select(s.id, s.titre, s.jour, e.cle.label("etape"))
+        .outerjoin(t.etape, e.id == s.etape_id)
+        .where(*a_moi)
+        .order_by(s.jour, s.id)
+    ).mappings()
+    # Une séance dont tous les items ont quitté le programme n'a plus rien à montrer.
+    return [dict(x) | {"lignes": lignes[x["id"]]} for x in seances if x["id"] in lignes]
 
 
 def _rythmes(c, acteur: Acteur) -> list[dict]:
@@ -66,6 +89,13 @@ def _rythmes(c, acteur: Acteur) -> list[dict]:
             .order_by(r.ordre)
         ).mappings()
     ]
+
+
+def _nom(texte: str) -> str:
+    texte = texte.replace("\x00", "").strip()
+    if not texte or len(texte) > NOM_MAX:
+        raise Invalide(f"Donne un nom de {NOM_MAX} caractères au plus.")
+    return texte
 
 
 def _date(jour: date) -> date:
@@ -96,9 +126,7 @@ def noter_partiel(
 ) -> int:
     """Ajoute un partiel, ou remplace `ident`. `modules` : tours visés par identifiant de module."""
     acteur.exiger(ECRIRE)
-    nom = nom.replace("\x00", "").strip()
-    if not nom or len(nom) > NOM_MAX:
-        raise Invalide(f"Donne un nom de {NOM_MAX} caractères au plus.")
+    nom = _nom(nom)
     if not modules:
         raise Invalide("Choisis au moins un module.")
     m = t.module.c
@@ -133,6 +161,40 @@ def noter_periode(
         raise Introuvable("Ce rythme n'existe pas.")
     valeurs = {"type": type_, "debut": _date(debut), "fin": _date(fin), "rythme_id": rythme_id}
     return _ecrire(c, acteur, t.periode, ident, valeurs)
+
+
+def noter_seance(
+    c, acteur: Acteur, titre: str, jour: date, lignes: list[str], etape: str | None = None, ident=None
+) -> int:
+    """Prévoit des items un jour donné, ou remplace la séance `ident`. Sans étape : le tour entier."""
+    acteur.exiger(ECRIRE)
+    lignes = list(dict.fromkeys(lignes))
+    if not 1 <= len(lignes) <= SEANCE_MAX:
+        raise Invalide(f"Choisis entre 1 et {SEANCE_MAX} items.")
+    li = t.ligne.c
+    connues = c.scalar(
+        sa.select(sa.func.count()).where(
+            li.id.in_(lignes), li.programme_id == acteur.programme_id, li.archive_le.is_(None)
+        )
+    )
+    if connues != len(lignes):
+        raise Introuvable("Un de ces items n'est pas dans ton programme.")
+    valeurs = {
+        "titre": _nom(titre),
+        "jour": _date(jour),
+        "etape_id": trouver_etape(c, acteur, etape) if etape else None,
+    }
+    ident = _ecrire(c, acteur, t.seance, ident, valeurs)
+    c.execute(t.seance_ligne.delete().where(t.seance_ligne.c.seance_id == ident))
+    c.execute(
+        t.seance_ligne.insert(),
+        [{"seance_id": ident, "ligne_id": x, "rang": n} for n, x in enumerate(lignes)],
+    )
+    return ident
+
+
+def retirer_seance(c, acteur: Acteur, ident: int, retiree: bool = True) -> None:
+    marquer(c, acteur, t.seance, ident, retiree)
 
 
 def retirer_partiel(c, acteur: Acteur, ident: int, retire: bool = True) -> None:

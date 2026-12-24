@@ -5,7 +5,7 @@ import { couleur } from '../composants/module.js';
 import { joursAvant, jourCourt, jourLong, nomType } from '../composants/semaine.js';
 import { refaire } from '../composants/tours.js';
 import { el, icone } from '../dom.js';
-import { bilan, conseil, dire, ecart, faitsParJour, lundi, plus, prevusParJour, reste, rythmeReel, semaineDe, vises } from '../objectifs.js';
+import { bilan, conseil, dire, ecart, faitsParJour, lundi, plus, prevusParJour, reste, rythmeReel, seancesDu, semaineDe, vises } from '../objectifs.js';
 import { aujourdhui, court, modules, planning, pluriel } from '../suivi.js';
 
 export const titre = 'Planning';
@@ -67,16 +67,20 @@ const carre = (m, plein) => el('i', { class: `pm${plein ? ' ok' : ''}`, ...coule
 
 function caseJour(jour, colonne, { faits, prevus, mois }) {
   const f = faits[jour] ?? [];
-  const p = prevus[jour] ?? [];
+  const seances = seancesDu(jour);
+  const choisis = seances.reduce((s, x) => s + x.items.length, 0);
+  const p = choisis ? [] : prevus[jour] ?? []; // la séance choisie remplace la part indicative
+  const seance = seances.length > 1 ? `${seances.length} séances` : seances[0]?.titre;
   const partiels = planning.partiels.filter(x => x.jour === jour);
   const nom = partiels.map(x => x.nom).join(', ');
   const classes = ['jr', jour === aujourdhui() && 'auj', nom && 'part', mois && !jour.startsWith(mois) && 'hors'].filter(Boolean).join(' ');
   return el('button', { type: 'button', class: classes, 'data-j': jour, 'data-c': jour, variables: { 'grid-column': colonne + 1 },
-    'aria-label': [dire(jour), nom, f.length && `${pluriel(f.length, 'item')} ${f.length > 1 ? 'faits' : 'fait'}`, p.length && `environ ${p.length} à faire`].filter(Boolean).join(', '),
+    'aria-label': [dire(jour), nom, seance && `${seance}, ${pluriel(choisis, 'item')}`, f.length && `${pluriel(f.length, 'item')} ${f.length > 1 ? 'faits' : 'fait'}`, p.length && `environ ${p.length} à faire`].filter(Boolean).join(', '),
     onclick: () => ouvrirJour(jour, p.length, { ajoute }) },
   el('span', { class: 'hj' }, el('b', {}, Number(jour.slice(8)), jour.endsWith('-01') && el('small', {}, ` ${dire(jour, { month: 'short' })}`)),
     f.length > 0 && el('em', { class: 'fa' }, f.length), p.length > 0 && el('em', { class: 'pr' }, p.length)),
-  nom ? el('span', { class: 'np' }, el('span', {}, nom)) : el('span', { class: 'pts' }, f.map(x => carre(x.item.module, true)), p.map(m => carre(m))));
+  nom ? el('span', { class: 'np' }, el('span', {}, nom)) : el('span', { class: 'pts' }, f.map(x => carre(x.item.module, true)), p.map(m => carre(m))),
+  seance && el('span', { class: 'sc' }, el('b', {}, choisis), el('span', {}, ` ${seance}`)));
 }
 
 function ruban(p, rang, l) {
@@ -92,9 +96,10 @@ function rangee(l, contexte) {
   const jours = semaineDe(l);
   const periodes = planning.periodes.filter(p => p.debut <= jours[6] && p.fin >= l);
   const ici = l === lundi(aujourdhui());
+  const avecSeance = jours.some(j => seancesDu(j).length);
   const but = b.semaines.find(s => s.lundi === l)?.total ?? 0;
   const fait = ici && but ? b.faits : jours.reduce((s, j) => s + (faits[j]?.length ?? 0), 0);
-  return el('div', { class: `sema${ici ? ' ici' : ''}`, variables: { '--k': periodes.length } },
+  return el('div', { class: `sema${ici ? ' ici' : ''}${avecSeance ? ' avecsc' : ''}`, variables: { '--k': periodes.length } },
     jours.map((j, i) => caseJour(j, i, contexte)), periodes.map((p, i) => ruban(p, i, l)),
     el('div', { class: 'ts' }, ici && but ? [el('b', {}, `${fait}/${but}`), el('small', {}, 'cette semaine'), jauge(fait / but, { 'aria-hidden': 'true' })]
       : but ? [el('b', {}, but), el('small', {}, but > 1 ? 'prévus' : 'prévu')]
@@ -142,6 +147,7 @@ function calendrier() {
     el('div', { class: 'jours', 'aria-hidden': 'true' }, [...JOURS, ''].map(j => el('span', {}, j))),
     grille,
     el('p', { class: 'legende' }, el('span', {}, el('i', { class: 'ok' }), 'Fait'), el('span', {}, el('i'), 'Prévu, à titre indicatif'),
+      planning.seances.length > 0 && el('span', {}, el('i', { class: 'sci' }), 'Séance choisie'),
       el('span', { class: 'glisse' }, 'Glisse sur plusieurs jours pour ajouter une période.')),
   ];
 }

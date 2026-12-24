@@ -149,7 +149,22 @@ def _planning(c, acteur: Acteur):
         ]
         for p in x["partiels"]
     ] + [[types[p["type"]], None, p["debut"], p["fin"], rythmes[p["rythme"]], None] for p in x["periodes"]]
-    colonnes = [("Type", 12), ("Nom", 24), ("Du", 12), ("Au", 12), ("Rythme", 12), ("Tours visés", 50)]
+    li = t.ligne.c
+    noms = {
+        x.id: str(x.numero or x.libelle)
+        for x in c.execute(
+            sa.select(li.id, li.numero, li.libelle).where(li.programme_id == acteur.programme_id)
+        )
+    }
+    etapes = dict(
+        c.execute(
+            sa.select(t.etape.c.cle, t.etape.c.nom).where(t.etape.c.programme_id == acteur.programme_id)
+        ).all()
+    )
+    for s in x["seances"]:
+        contenu = f"{etapes.get(s['etape'], 'Tour entier')} : {', '.join(noms[i] for i in s['lignes'])}"
+        lignes.append(["Séance", s["titre"], s["jour"], None, None, contenu])
+    colonnes = [("Type", 12), ("Nom", 24), ("Du", 12), ("Au", 12), ("Rythme", 12), ("Tours visés, items", 50)]
     return colonnes, sorted(lignes, key=lambda ligne: ligne[2])
 
 

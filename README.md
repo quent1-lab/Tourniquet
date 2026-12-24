@@ -43,6 +43,8 @@ L'objectif vaut pour la semaine. Le calendrier montre aussi une part par jour, �
 
 Les tours sans date, indiqués à la première connexion, réduisent ce qui reste à faire mais n'entrent pas dans ce rythme. Le planning ne dit pas quand revoir un item pour ne pas l'oublier.
 
+Pour choisir plutôt que suivre la répartition, on prévoit une séance : un jour, un titre, des items, et une étape ou le tour entier. Le jour venu, elle s'affiche en haut de l'accueil et ses items se valident sur place. Une séance laissée de côté reste à sa date, rien ne la reporte.
+
 ## Ce que chacun règle pour soi
 
 Depuis la page Profil, chacun choisit son nombre de tours, les étapes et les années d'annales qu'il suit, le semestre montré à l'ouverture et l'un des cinq styles de couleur, dont un sombre. Masquer une étape ou un tour n'efface rien. La base n'enregistre que les écarts aux valeurs du programme : si celui-ci change, les autres réglages suivent.

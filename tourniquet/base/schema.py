@@ -370,6 +370,27 @@ periode = sa.Table(
     sqlite_autoincrement=True,
 )
 
+# Sans étape, la séance porte sur le tour entier.
+seance = sa.Table(
+    "seance",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False, index=True),
+    sa.Column("titre", sa.String(60), nullable=False),
+    sa.Column("jour", sa.Date, nullable=False),
+    sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT")),
+    sa.Column("supprime_le", Instant),
+    sqlite_autoincrement=True,
+)
+
+seance_ligne = sa.Table(
+    "seance_ligne",
+    metadata,
+    sa.Column("seance_id", sa.ForeignKey("seance.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("ligne_id", sa.ForeignKey("ligne.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("rang", sa.Integer, nullable=False),
+)
+
 # --- Réglages : personnels. Une ligne ou une valeur n'existe que si elle s'écarte du programme. ---
 
 reglage = sa.Table(

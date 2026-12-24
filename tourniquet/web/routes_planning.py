@@ -23,6 +23,13 @@ class Periode(BaseModel):
     rythme: str = Field(max_length=30)
 
 
+class Seance(BaseModel):
+    titre: str = Field(max_length=200)
+    jour: date
+    etape: str | None = Field(default=None, max_length=30)
+    lignes: list[str] = Field(max_length=100)
+
+
 class Rythmes(BaseModel):
     items: dict[str, int] = Field(max_length=20)
 
@@ -85,3 +92,27 @@ def retirer_periode(ident: int, acteur: Connecte, ctx: Ctx):
 def retablir_periode(ident: int, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_periode(c, acteur, ident, retiree=False)
+
+
+@routes.post("/seances", status_code=201)
+def ajouter_seance(corps: Seance, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        return {"id": service.noter_seance(c, acteur, corps.titre, corps.jour, corps.lignes, corps.etape)}
+
+
+@routes.put("/seances/{ident}", status_code=204)
+def modifier_seance(ident: int, corps: Seance, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.noter_seance(c, acteur, corps.titre, corps.jour, corps.lignes, corps.etape, ident)
+
+
+@routes.delete("/seances/{ident}", status_code=204)
+def retirer_seance(ident: int, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_seance(c, acteur, ident)
+
+
+@routes.post("/seances/{ident}/retablir", status_code=204)
+def retablir_seance(ident: int, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_seance(c, acteur, ident, retiree=False)

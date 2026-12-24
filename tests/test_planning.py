@@ -110,27 +110,75 @@ def test_rythme_seul_l_ecart_est_garde(faire, moi, moteur):
             faire(service.regler_rythmes, moi, refus)
 
 
-def test_portee_de_lecture_ne_permet_pas_d_ecrire(faire, admin, programme, modules):
+@pytest.fixture
+def lignes(moteur, programme):
+    with base.lecture(moteur) as c:
+        li = t.ligne.c
+        return c.scalars(
+            sa.select(li.id).where(li.programme_id == programme, li.archive_le.is_(None)).order_by(li.id)
+        ).all()
+
+
+def test_seance_ajoutee_modifiee_retiree(faire, moi, lignes):
+    a, b, d = lignes[:3]
+    ident = faire(service.noter_seance, moi, " Cardio ", JOUR, [d, a, d], "qcm")
+    attendu = {"id": ident, "titre": "Cardio", "jour": JOUR, "etape": "qcm", "lignes": [d, a]}
+    assert faire(service.lire, moi)["seances"] == [attendu]
+    faire(service.noter_seance, moi, "Cardio", JOUR, [b], None, ident)
+    nouveau = attendu | {"etape": None, "lignes": [b]}
+    assert faire(service.lire, moi)["seances"] == [nouveau]
+    faire(service.retirer_seance, moi, ident)
+    assert faire(service.lire, moi)["seances"] == []
+    faire(service.retirer_seance, moi, ident, retiree=False)
+    assert faire(service.lire, moi)["seances"] == [nouveau]
+
+
+def test_seance_impossible_refusee(faire, moi, lignes):
+    for titre, choix, etape, erreur in (
+        ("", lignes[:1], None, Invalide),
+        ("x", [], None, Invalide),
+        ("x", [str(n) for n in range(51)], None, Invalide),
+        ("x", [lignes[0], "inconnu"], None, Introuvable),
+        ("x", lignes[:1], "sieste", Introuvable),
+    ):
+        with pytest.raises(erreur):
+            faire(service.noter_seance, moi, titre, JOUR, choix, etape)
+    assert faire(service.lire, moi)["seances"] == []
+
+
+def test_seance_sans_les_items_retires_du_programme(faire, moi, moteur, lignes):
+    faire(service.noter_seance, moi, "x", JOUR, lignes[:2])
+    for reste in (lignes[1:2], None):
+        with base.ecriture(moteur) as c:
+            retire = lignes[0] if reste else lignes[1]
+            c.execute(t.ligne.update().where(t.ligne.c.id == retire).values(archive_le=t.maintenant()))
+        assert [x["lignes"] for x in faire(service.lire, moi)["seances"]] == ([reste] if reste else [])
+
+
+def test_portee_de_lecture_ne_permet_pas_d_ecrire(faire, admin, programme, modules, lignes):
     lecteur = Acteur(admin, "admin", programme, frozenset({"suivi:lire"}))
     assert faire(service.lire, lecteur)["partiels"] == []
     for action in (
         (service.noter_partiel, "x", JOUR, {modules["M01"]: 1}),
         (service.noter_periode, "stage", JOUR, JOUR, "moitie"),
+        (service.noter_seance, "x", JOUR, lignes[:1]),
         (service.retirer_partiel, 1),
+        (service.retirer_seance, 1),
         (service.regler_rythmes, {"normal": 20}),
     ):
         with pytest.raises(Interdit):
             faire(action[0], lecteur, *action[1:])
 
 
-def test_supprimer_un_compte_efface_son_planning(faire, moi, modules, moteur, config, programme):
+def test_supprimer_un_compte_efface_son_planning(faire, moi, modules, lignes, moteur, config, programme):
     faire(comptes.creer_admin, SYSTEME, "autre@exemple.fr", "Autre", MDP, programme)
     faire(service.noter_partiel, moi, "x", JOUR, {modules["M01"]: 1})
     faire(service.noter_periode, moi, "stage", JOUR, JOUR, "moitie")
+    faire(service.noter_seance, moi, "x", JOUR, lignes[:2], "qcm")
     faire(service.regler_rythmes, moi, {"normal": 20})
     faire(comptes.supprimer, SYSTEME, "admin@exemple.fr", config.supprimes)
     with base.lecture(moteur) as c:
-        for table in (t.partiel, t.partiel_module, t.periode, t.rythme_choisi):
+        for table in (t.partiel, t.partiel_module, t.periode, t.rythme_choisi, t.seance, t.seance_ligne):
             assert not c.scalar(sa.select(sa.func.count()).select_from(table)), table.name
 
 
@@ -139,27 +187,32 @@ def test_module_d_un_autre_programme_refuse(faire, moteur, moi, fichier):
     importer(moteur, autre, fichier)
     with base.lecture(moteur) as c:
         etranger = c.scalar(sa.select(t.module.c.id).where(t.module.c.programme_id == autre))
+        ligne = c.scalar(sa.select(t.ligne.c.id).where(t.ligne.c.programme_id == autre))
+    with pytest.raises(Introuvable):
+        faire(service.noter_seance, moi, "x", JOUR, [ligne])
     with pytest.raises(Introuvable):
         faire(service.noter_partiel, moi, "x", JOUR, {etranger: 1})
 
 
-def test_deux_comptes_ne_partagent_rien(config, admin, programme, modules, faire):
+def test_deux_comptes_ne_partagent_rien(config, admin, programme, modules, lignes, faire):
     faire(comptes.creer_admin, SYSTEME, "b@exemple.fr", "B", MDP, programme)
     app, origine, u = creer_app(config), {"Origin": "http://testserver"}, "/api/v1/planning"
     partiel = {"nom": "A", "jour": "2026-02-05", "modules": {modules["M01"]: 2}}
     periode = {"type": "stage", "debut": "2026-01-05", "fin": "2026-01-18", "rythme": "moitie"}
+    seance = {"titre": "S", "jour": "2026-01-05", "etape": "qcm", "lignes": lignes[:2]}
     with TestClient(app, headers=origine) as a, TestClient(app, headers=origine) as b:
         for client, email in ((a, "admin@exemple.fr"), (b, "b@exemple.fr")):
             client.post("/api/v1/connexion", json={"email": email, "mot_de_passe": MDP})
         chemins = {
             f"{u}/{nom}/{a.post(f'{u}/{nom}', json=corps).json()['id']}": corps
-            for nom, corps in (("partiels", partiel), ("periodes", periode))
+            for nom, corps in (("partiels", partiel), ("periodes", periode), ("seances", seance))
         }
         assert a.put(f"{u}/rythmes", json={"items": {"normal": 20}}).status_code == 204
         avant = a.get(u).json()
         assert avant["partiels"][0]["modules"] == partiel["modules"] and len(avant["periodes"]) == 1
+        assert avant["seances"][0]["lignes"] == lignes[:2]
         vide = b.get(u).json()
-        assert vide["partiels"] == vide["periodes"] == [] and items(vide)["normal"] == 30
+        assert vide["partiels"] == vide["periodes"] == vide["seances"] == [] and items(vide)["normal"] == 30
         for chemin, corps in chemins.items():
             assert b.put(chemin, json=corps).status_code == 404
             b.delete(chemin)

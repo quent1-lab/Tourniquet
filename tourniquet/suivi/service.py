@@ -87,7 +87,7 @@ def _ligne(c, acteur: Acteur, ligne_id: str) -> None:
         raise Introuvable("Cet item n'est pas dans ton programme.")
 
 
-def _etape(c, acteur: Acteur, cle: str) -> str:
+def trouver_etape(c, acteur: Acteur, cle: str) -> str:
     e = t.etape.c
     ident = c.scalar(sa.select(e.id).where(e.programme_id == acteur.programme_id, e.cle == cle))
     if not ident:
@@ -113,7 +113,7 @@ def _tours(c, acteur: Acteur, ligne_id: str, etape_id: str):
 def valider(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: date | None) -> None:
     """Valide un tour. Le refaire ne change rien : un second appareil n'écrase pas la première date."""
     _ligne(c, acteur, ligne_id)
-    etape_id = _etape(c, acteur, etape)
+    etape_id = trouver_etape(c, acteur, etape)
     _, faits = _tours(c, acteur, ligne_id, etape_id)
     if 1 <= passage <= faits:
         return
@@ -133,7 +133,7 @@ def valider(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: da
 
 def dater(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: date | None) -> None:
     _ligne(c, acteur, ligne_id)
-    condition, _ = _tours(c, acteur, ligne_id, _etape(c, acteur, etape))
+    condition, _ = _tours(c, acteur, ligne_id, trouver_etape(c, acteur, etape))
     fait = c.execute(
         t.realisation.update()
         .where(condition, t.realisation.c.passage == passage)
@@ -146,7 +146,7 @@ def dater(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: date
 def retirer(c, acteur: Acteur, ligne_id: str, etape: str, passage: int) -> None:
     """Retire le dernier tour ; sans effet s'il l'est déjà."""
     _ligne(c, acteur, ligne_id)
-    condition, faits = _tours(c, acteur, ligne_id, _etape(c, acteur, etape))
+    condition, faits = _tours(c, acteur, ligne_id, trouver_etape(c, acteur, etape))
     if passage > faits:
         return
     if passage < faits:
