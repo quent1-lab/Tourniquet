@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
 from tourniquet.base import ecriture, lecture
+from tourniquet.profil import service as profil
 from tourniquet.programme import importation, service
 from tourniquet.web.contexte import Connecte, Ctx
 
@@ -23,7 +24,7 @@ class Application(Simulation):
 @routes.get("/programme")
 def programme(acteur: Connecte, ctx: Ctx):
     with lecture(ctx.moteur) as c:
-        return service.lire(c, acteur)
+        return service.lire(c, acteur) | {"reglages": profil.reglages(c, acteur)}
 
 
 @routes.get("/admin/programmes")

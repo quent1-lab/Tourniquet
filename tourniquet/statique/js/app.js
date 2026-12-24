@@ -9,6 +9,7 @@ import * as items from './pages/items.js';
 import * as lien from './pages/lien.js';
 import * as profil from './pages/profil.js';
 import * as semestre from './pages/semestre.js';
+import { appliquerStyle } from './styles.js';
 import * as suivi from './suivi.js';
 
 // Une page : { titre, dessiner(contexte) → élément, suivi : a besoin du programme }. En ajouter une se fait ici.
@@ -33,7 +34,10 @@ function menu(courante) {
 
 async function contenu(page) {
   try {
-    if (page.suivi && !suivi.R) await suivi.charger();
+    if (page.suivi && !suivi.R) {
+      await enAttente();
+      await suivi.charger();
+    }
     if (page.suivi && !suivi.modules.some(m => m.items.length)) {
       return el('div', { class: 'entree carte' }, el('h1', {}, 'Programme vide'),
         el('p', { class: 'doux' }, 'Il se remplit depuis le profil d’un compte d’administration.'));
@@ -72,6 +76,7 @@ export async function demarrer() {
     vue.replaceChildren(erreurVue(erreur));
     return;
   }
+  if (etat.compte) appliquerStyle(etat.compte.style);
   suivi.oublier();
   fermerBarre();
   return etat.compte ? montrer() : afficher(connexion);

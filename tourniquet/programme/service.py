@@ -128,4 +128,4 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
             .order_by(s.ordre, s.code)
         )
     ]
-    return {"id": entete.id, "nom": entete.nom, "reglages": reglages(c, entete.id), "semestres": semestres}
+    return {"id": entete.id, "nom": entete.nom, "semestres": semestres}

@@ -8,7 +8,7 @@ import sqlalchemy as sa
 from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.erreurs import Conflit, Introuvable, Invalide
-from tourniquet.programme import service as programmes
+from tourniquet.profil import service as profil
 
 LIRE, ECRIRE = "suivi:lire", "suivi:ecrire"
 REMARQUE_MAX, NOTE_MAX = 2000, 5000
@@ -117,8 +117,7 @@ def valider(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: da
     _, faits = _tours(c, acteur, ligne_id, etape_id)
     if 1 <= passage <= faits:
         return
-    maximum = c.scalar(sa.select(t.programme.c.passages).where(t.programme.c.id == acteur.programme_id))
-    if passage != faits + 1 or passage > maximum:
+    if passage != faits + 1 or passage > profil.reglages(c, acteur)["passages"]:
         raise Conflit("Ce tour ne peut pas être validé maintenant.")
     c.execute(
         t.realisation.insert().values(
@@ -235,7 +234,7 @@ def noter_annale(c, acteur: Acteur, module_id: str, annee: str, session: int, no
     )
     if not connu:
         raise Introuvable("Ce module n'est pas dans ton programme.")
-    r = programmes.reglages(c, acteur.programme_id)
+    r = profil.reglages(c, acteur)
     if annee not in r["annees"] or not 1 <= session <= r["sessions"]:
         raise Invalide("Cette session d'annales n'existe pas.")
     if not 0 <= note <= r["bareme"]:

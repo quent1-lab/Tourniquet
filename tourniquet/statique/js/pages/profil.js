@@ -1,37 +1,78 @@
-import { envoyer } from '../api.js';
-import { champ, el, formulaire } from '../dom.js';
+import { enAttente } from '../actions.js';
+import { envoyer, lire } from '../api.js';
+import { carteAnnales, carteRevisions, carteStyle } from '../composants/reglages.js';
+import { $, champ, el, formulaire } from '../dom.js';
 import { carteImport } from './import.js';
 
 export const titre = 'Profil';
 
-function motDePasse() {
+/** Bouton qui déplie un formulaire sous la rangée. */
+function deplier(nom, contenu) {
+  contenu.hidden = true;
+  return el('button', { type: 'button', class: 'second', 'aria-expanded': 'false', onclick(e) {
+    contenu.hidden = !contenu.hidden;
+    e.target.setAttribute('aria-expanded', String(!contenu.hidden));
+    if (!contenu.hidden) $('input', contenu)?.focus();
+  } }, nom);
+}
+
+function carteCompte(compte, demarrer) {
   const fait = el('p', { class: 'message', role: 'status' });
-  return el('section', { class: 'carte' }, el('h2', {}, 'Mot de passe'), fait,
+  const motDePasse = el('div', { class: 'deplie' }, fait, formulaire({
+    champs: [
+      champ('actuel', 'Mot de passe actuel', { type: 'password', autocomplete: 'current-password' }),
+      champ('nouveau', 'Nouveau mot de passe',
+        { type: 'password', autocomplete: 'new-password', minlength: 10, maxlength: 200 }, '10 caractères au moins.'),
+    ],
+    bouton: 'Changer',
+    async envoyer(valeurs, form) {
+      fait.textContent = '';
+      await envoyer('/compte/mot-de-passe', valeurs);
+      form.reset();
+      fait.textContent = 'Mot de passe changé. Tes autres appareils sont déconnectés.';
+    },
+  }));
+  return el('section', { class: 'carte' }, el('h2', {}, compte.nom), el('p', { class: 'aide' }, compte.email),
+    el('div', { class: 'rangee' }, deplier('Changer le mot de passe', motDePasse),
+      el('button', { type: 'button', class: 'second', async onclick() {
+        await enAttente();
+        await envoyer('/deconnexion');
+        await demarrer();
+      } }, 'Se déconnecter')),
+    motDePasse);
+}
+
+function carteDonnees(demarrer) {
+  const suppression = el('div', { class: 'deplie' },
+    el('p', {}, 'Ton compte, tes étapes, tes notes et tes remarques sont effacés tout de suite, sans retour possible. '
+      + 'Télécharge-les d’abord si tu veux les garder. Les sauvegardes automatiques les oublient au bout de 30 jours.'),
     formulaire({
-      champs: [
-        champ('actuel', 'Mot de passe actuel', { type: 'password', autocomplete: 'current-password' }),
-        champ('nouveau', 'Nouveau mot de passe',
-          { type: 'password', autocomplete: 'new-password', minlength: 10, maxlength: 200 }, '10 caractères au moins.'),
-      ],
-      bouton: 'Changer',
-      async envoyer(valeurs, form) {
-        fait.textContent = '';
-        await envoyer('/compte/mot-de-passe', valeurs);
-        form.reset();
-        fait.textContent = 'Mot de passe changé. Tes autres appareils sont déconnectés.';
+      champs: [champ('mot_de_passe', 'Ton mot de passe, pour confirmer', { type: 'password', autocomplete: 'current-password' })],
+      bouton: 'Supprimer définitivement',
+      async envoyer(valeurs) {
+        await enAttente();
+        await envoyer('/profil/suppression', valeurs);
+        await demarrer();
       },
     }));
+  return el('section', { class: 'carte' }, el('h2', {}, 'Mes données'),
+    el('p', { class: 'aide' }, 'Un tableau pour Excel, avec tes étapes, tes dates, ta maîtrise, tes remarques et tes notes.'),
+    el('div', { class: 'rangee' },
+      el('button', { type: 'button', class: 'second', async onclick() {
+        await enAttente(); // le dernier geste doit être dans le fichier
+        el('a', { href: '/api/v1/profil/export', download: 'tourniquet.xlsx' }).click();
+      } }, 'Télécharger'),
+      deplier('Supprimer mon compte', suppression)),
+    suppression);
 }
 
 export async function dessiner({ etat, demarrer }) {
   const { compte, version, source } = etat;
+  await enAttente();
+  const [profil, administration] = await Promise.all([lire('/profil'), compte.role === 'admin' && carteImport()]);
   return el('div', { class: 'profil' },
-    el('div', {},
-      el('section', { class: 'carte' }, el('h2', {}, compte.nom), el('p', { class: 'doux' }, compte.email),
-        el('div', { class: 'rangee' },
-          el('button', { class: 'second', async onclick() { await envoyer('/deconnexion'); await demarrer(); } }, 'Se déconnecter'))),
-      motDePasse(),
+    el('div', {}, carteStyle(profil), carteRevisions(profil)),
+    el('div', {}, carteAnnales(profil), carteCompte(compte, demarrer), carteDonnees(demarrer), administration,
       el('p', { class: 'doux' }, `Tourniquet ${version}, logiciel libre sous licence AGPL. `,
-        el('a', { href: source, rel: 'noreferrer', target: '_blank' }, 'Code source'))),
-    compte.role === 'admin' && await carteImport());
+        el('a', { href: source, rel: 'noreferrer', target: '_blank' }, 'Code source'))));
 }

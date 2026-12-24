@@ -185,6 +185,7 @@ utilisateur = sa.Table(
     sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT")),
     sa.Column("actif", sa.Boolean(create_constraint=False), nullable=False),
     sa.Column("cree_le", Instant, nullable=False),
+    sa.Column("style", sa.String(20)),  # vide : celui du site
     sa.CheckConstraint("role IN ('admin', 'membre')", name="role"),
 )
 
@@ -298,4 +299,34 @@ bloc_note = sa.Table(
     sa.Column("modifie_le", Instant, nullable=False),
     sa.Column("supprime_le", Instant),
     sqlite_autoincrement=True,
+)
+
+# --- Réglages : personnels. Une ligne ou une valeur n'existe que si elle s'écarte du programme. ---
+
+reglage = sa.Table(
+    "reglage",
+    metadata,
+    _a_utilisateur(primary_key=True),
+    sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("passages", sa.Integer),
+    sa.Column("sessions", sa.Integer),
+    sa.Column("semestre_id", sa.ForeignKey("semestre.id", ondelete="RESTRICT")),  # montré à l'ouverture
+    sa.CheckConstraint("passages > 0 AND sessions > 0", name="nombres"),
+)
+
+etape_masquee = sa.Table(
+    "etape_masquee",
+    metadata,
+    _a_utilisateur(primary_key=True),
+    sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT"), primary_key=True),
+)
+
+# Ajoutée par la personne (suivie) ou retirée de celles du programme (non suivie).
+annee_choisie = sa.Table(
+    "annee_choisie",
+    metadata,
+    _a_utilisateur(primary_key=True),
+    sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("nom", sa.String(20), primary_key=True),
+    sa.Column("suivie", sa.Boolean(create_constraint=False), nullable=False),
 )

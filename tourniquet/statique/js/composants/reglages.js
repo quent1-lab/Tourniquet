@@ -1,0 +1,74 @@
+// Cartes de réglages de la page Profil. Chaque geste s'enregistre aussitôt ; un refus du serveur redessine la page.
+import { choisirStyle, regler } from '../actions.js';
+import { el, icone } from '../dom.js';
+import { appliquerStyle, styleCourant } from '../styles.js';
+
+const MODULES_APERCU = [300, 149, 205]; // teintes montrées dans l'aperçu d'un style
+const revenir = () => {}; // la page redessinée relit le serveur
+
+const carte = (titre, aide, ...contenu) =>
+  el('section', { class: 'carte' }, el('h2', {}, titre), el('p', { class: 'aide' }, aide), contenu);
+const rangee = (nom, commande) => el('div', { class: 'reg' }, nom && el('span', {}, nom), commande);
+
+export function carteStyle(profil) {
+  return carte('Style', 'Change le fond, les modules et le bloc-notes, sur tous tes appareils.',
+    el('div', { class: 'styles', role: 'radiogroup', 'aria-label': 'Style' }, profil.styles.map(({ cle, nom }) =>
+      el('label', { class: 'apercu', 'data-style': cle },
+        el('input', { type: 'radio', name: 'style', value: cle, checked: styleCourant() === cle, onchange() {
+          const avant = styleCourant();
+          appliquerStyle(cle);
+          choisirStyle(cle, () => appliquerStyle(avant));
+        } }),
+        el('span', { class: 'teintes', 'aria-hidden': 'true' },
+          MODULES_APERCU.map(t => el('i', { class: 'pm', variables: { '--mh': t } })), el('i', { class: 'mes' }), el('i', { class: 'bla' })),
+        el('b', {}, nom, icone('coche'))))));
+}
+
+function nombre(profil, cle, nom) {
+  const valeur = el('b', { 'aria-live': 'polite' });
+  const bouton = (pas, signe, mot) => el('button', { type: 'button', 'aria-label': `${mot}, ${nom.toLowerCase()}`, onclick() {
+    profil[cle] += pas;
+    dessiner();
+    regler({ [cle]: profil[cle] }, revenir);
+  } }, signe);
+  const moins = bouton(-1, '−', 'Moins');
+  const plus = bouton(1, '+', 'Plus');
+  function dessiner() {
+    valeur.textContent = profil[cle];
+    moins.disabled = profil[cle] <= 1;
+    plus.disabled = profil[cle] >= profil[`${cle}_max`];
+  }
+  dessiner();
+  return rangee(nom, el('span', { class: 'compteur' }, moins, valeur, plus));
+}
+
+/** Choix multiple dont au moins un reste retenu. */
+function choix(profil, cle, identifiant) {
+  const boutons = profil[cle].map(x => el('button', { type: 'button', onclick() {
+    x.suivie = !x.suivie;
+    dessiner();
+    regler({ [cle]: profil[cle].filter(y => y.suivie).map(y => y[identifiant]) }, revenir);
+  } }, x.nom));
+  function dessiner() {
+    const seul = profil[cle].filter(x => x.suivie).length === 1;
+    profil[cle].forEach((x, i) => {
+      boutons[i].setAttribute('aria-pressed', String(x.suivie));
+      boutons[i].disabled = seul && x.suivie;
+    });
+  }
+  dessiner();
+  return el('span', { class: 'choix-multiple' }, boutons);
+}
+
+export function carteRevisions(profil) {
+  return carte('Révisions', 'Ne change que ton affichage. Rien n’est effacé : ce que tu masques revient si tu changes d’avis.',
+    nombre(profil, 'passages', 'Nombre de tours'),
+    rangee('Étapes suivies', choix(profil, 'etapes', 'cle')),
+    rangee('À l’ouverture', el('select', { 'aria-label': 'Module montré à l’ouverture',
+      onchange: e => regler({ semestre: e.target.value || null }, revenir) },
+    el('option', { value: '' }, 'Dernier module travaillé'),
+    profil.semestres.map(s => el('option', { value: s.id, selected: s.id === profil.semestre }, s.nom)))));
+}
+
+export const carteAnnales = profil => carte('Annales', 'Les années à travailler, pour toi.',
+  rangee('', choix(profil, 'annees', 'nom')), nombre(profil, 'sessions', 'Sessions par année'));

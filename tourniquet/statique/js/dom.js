@@ -25,6 +25,7 @@ const TRACES = {
   note: 'M5 4h14v11l-5 5H5zM9 9h6M9 13h3',
   croix: 'M6 6l12 12M18 6L6 18',
   aller: 'M5 12h14M13 6l6 6-6 6',
+  coche: 'M5 12.5l4.5 4.5L19 7',
 };
 
 export function svg(nom, attributs = {}, ...enfants) {

@@ -5,8 +5,36 @@
 .entree .principal{width:100%;margin-top:6px}
 
 /* Profil et administration */
-.profil{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px;align-items:start;padding-bottom:40px}
+.profil{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start;padding-bottom:40px}
 .profil>div{display:grid;gap:20px}
+.profil .carte{padding:24px 26px}
+.profil .carte h2{margin-bottom:4px}
+.aide{color:var(--doux);font-size:15px}
+.styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:16px}
+.apercu{position:relative;border-radius:18px;padding:12px;background:var(--fond);color:var(--encre);box-shadow:inset 0 0 0 1.5px var(--creux);cursor:pointer}
+.apercu input{position:absolute;inset:0;width:100%;height:100%;margin:0;appearance:none;border-radius:18px;cursor:pointer}
+.apercu:has(:checked){box-shadow:inset 0 0 0 3px var(--encre)}
+.apercu b{display:flex;justify-content:space-between;align-items:center;font:700 17px/1.2 var(--titre);margin-top:10px;min-height:22px}
+.apercu svg{width:18px;visibility:hidden}
+.apercu :checked~b svg{visibility:visible}
+.teintes{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.teintes i{height:26px;border-radius:8px;background:var(--t2)}
+.teintes .mes{grid-column:span 2;height:18px;background:var(--message)}
+.teintes .bla{height:18px;background:var(--surface)}
+.reg{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 0;font-weight:600}
+.aide+.reg{margin-top:6px}
+.reg+.reg{border-top:1.5px solid var(--creux)}
+.reg:last-child{padding-bottom:0}
+.compteur{display:flex;align-items:center;gap:4px}
+.compteur b{min-width:28px;text-align:center;font:700 20px var(--titre)}
+.compteur button{width:44px;height:44px;border-radius:50%;background:var(--fond);font:700 20px var(--titre)}
+.compteur button:disabled{opacity:.4;cursor:default}
+.choix-multiple{display:flex;flex-wrap:wrap;gap:6px}
+.choix-multiple button{min-height:44px;padding:0 16px;border-radius:22px;background:var(--fond);font-weight:600}
+.choix-multiple [aria-pressed=true]{background:var(--encre);color:var(--surencre)}
+.choix-multiple :disabled{cursor:default}
+.deplie{margin-top:18px}
+.deplie>p{margin-bottom:14px}
 .rangee{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:16px}
 .bilan{margin:14px 0;padding:0;list-style:none;display:grid;gap:6px}
 .bilan li{background:var(--fond);border-radius:12px;padding:10px 14px;overflow-wrap:anywhere}
@@ -18,4 +46,8 @@
 
 @media(max-width:999px){
   .entree{margin-top:3vh}
+  .profil{grid-template-columns:minmax(0,1fr);gap:14px}
+  .profil>div{gap:14px}
+  .profil .carte{padding:20px 18px}
+  .styles{grid-template-columns:repeat(2,minmax(0,1fr))}
 }

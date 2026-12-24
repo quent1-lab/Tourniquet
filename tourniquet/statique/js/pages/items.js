@@ -22,7 +22,7 @@ function ligne(i) {
   el('span', { class: 'num' }, i.numero ?? '?'),
   el('span', {}, el('strong', {}, i.libelle), el('small', {}, college(i))),
   el('span', { class: 'pas', title: i.module.nom }, court(i.module)),
-  el('span', { class: 'js' }, R.etapes.map(e => el('span', {}, e.nom,
+  el('span', { class: 'js', variables: { '--ne': R.etapes.length } }, R.etapes.map(e => el('span', {}, e.nom,
     el('span', { class: 'jauge' }, Array.from({ length: R.passages }, (_, p) => el('b', { class: p < fois(i, e.cle) && 'ok' })))))),
   el('span', { class: 'nivtxt', variables: n ? { '--n': n.couleur } : {} }, n?.nom ?? ''));
 }

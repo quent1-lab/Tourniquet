@@ -6,7 +6,7 @@ Le programme est commun à une faculté, l'avancement appartient à chacun. Quan
 
 ## État du projet
 
-Le développement commence. Le site importe un programme, gère des comptes sur invitation, et chacun y coche ses étapes, note ses annales, écrit ses remarques et voit où il en est. Les réglages personnels et l'export de ses données viennent ensuite.
+Le site est utilisable, pas encore éprouvé à plusieurs. Il importe un programme, gère des comptes sur invitation, et chacun y coche ses étapes, note ses annales, écrit ses remarques et voit où il en est. Les invitations se créent pour l'instant en ligne de commande.
 
 ## Installation
 
@@ -29,6 +29,12 @@ L'import commence toujours par une simulation. Elle compte les ajouts et les ret
 
 L'identifiant de chaque item (`id`) doit rester le même d'une version du fichier à l'autre, même si l'item change de module.
 
+## Ce que chacun règle pour soi
+
+Depuis la page Profil, chacun choisit son nombre de tours, les étapes et les années d'annales qu'il suit, le semestre montré à l'ouverture et l'un des cinq styles de couleur, dont un sombre. Masquer une étape ou un tour n'efface rien. La base n'enregistre que les écarts aux valeurs du programme : si celui-ci change, les autres réglages suivent.
+
+La même page donne toutes ses données dans un classeur Excel, et permet de supprimer son compte.
+
 ## Réglages du serveur
 
 | Variable | Rôle | Défaut |
@@ -46,7 +52,7 @@ Sur Internet, placez le site derrière un proxy qui gère HTTPS et limite la tai
 
 ## Sauvegarder et restaurer
 
-Tant que le site tourne, il copie sa base tous les quarts d'heure si quelque chose a changé, contrôle la copie et la range dans `donnees/sauvegardes`. Il garde toutes les copies du dernier jour, puis une par jour pendant un mois. `tourniquet sauvegarder` en fait une tout de suite. `tourniquet restaurer FICHIER --remplacer` met d'abord la base actuelle de côté. Après une restauration, tout le monde doit se reconnecter, et les comptes supprimés entre-temps ne reviennent pas. Une mise à jour (`tourniquet mettre-a-jour`) sauvegarde elle aussi la base avant d'y toucher.
+Tant que le site tourne, il copie sa base tous les quarts d'heure si quelque chose a changé, contrôle la copie et la range dans `donnees/sauvegardes`. Il garde toutes les copies du dernier jour, puis une par jour pendant un mois. `tourniquet sauvegarder` en fait une tout de suite ; celle-là n'expire pas avec le temps, et contient donc encore les comptes supprimés depuis. `tourniquet restaurer FICHIER --remplacer` met d'abord la base actuelle de côté. Après une restauration, tout le monde doit se reconnecter, et les comptes supprimés entre-temps ne reviennent pas. Une mise à jour (`tourniquet mettre-a-jour`) sauvegarde elle aussi la base avant d'y toucher.
 
 Une sauvegarde rangée sur la même machine disparaît avec elle. Copiez-la ailleurs.
 
@@ -58,7 +64,9 @@ Une sauvegarde rangée sur la même machine disparaît avec elle. Copiez-la aill
 .venv/bin/ruff check
 ```
 
-Les règles du métier vivent dans `tourniquet/programme`, `tourniquet/suivi`, `tourniquet/comptes` et `tourniquet/sauvegarde.py`, sans rien savoir du web. L'API (`tourniquet/web`) et la ligne de commande les appellent en disant qui agit. L'interface, dans `tourniquet/statique`, est en JavaScript sans étape de construction et ne passe que par l'API.
+Les règles du métier vivent dans `tourniquet/programme`, `tourniquet/suivi`, `tourniquet/profil`, `tourniquet/comptes` et `tourniquet/sauvegarde.py`, sans rien savoir du web. L'API (`tourniquet/web`) et la ligne de commande les appellent en disant qui agit. L'interface, dans `tourniquet/statique`, est en JavaScript sans étape de construction et ne passe que par l'API.
+
+Pour ajouter un style de couleur, donnez ses jetons dans `statique/css/styles.css` et son nom dans `tourniquet/profil/service.py`.
 
 La base est en SQLite. Les requêtes et les migrations restent compatibles avec PostgreSQL : en donnant l'adresse d'une base jetable dans `TOURNIQUET_ESSAI_BASE`, les essais s'y exécutent aussi (son contenu est effacé).
 

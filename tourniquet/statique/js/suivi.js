@@ -1,7 +1,7 @@
 // Programme et avancement en mémoire, et tout ce qui s'en déduit. Aucun affichage ici.
 import { lire } from './api.js';
 
-export let R = null; // réglages : passages, étapes, niveaux, années, sessions, barème, lisa
+export let R = null; // réglages de la personne : passages, étapes, niveaux, années, sessions, barème, lisa, semestre
 export let semestres = [];
 export let modules = [];
 export let notes = [];
@@ -121,8 +121,13 @@ export function etapesDuJour() {
   return n;
 }
 
-/** Le module à montrer d'abord : celui du dernier item travaillé. */
-export const moduleCourant = () => memoire.dernier?.module ?? modules[0];
+/** Le module à montrer d'abord : celui du dernier item travaillé, ou le premier à finir du semestre choisi. */
+export function moduleCourant() {
+  const dernier = memoire.dernier?.module;
+  const choisis = semestres.find(s => s.id === R.semestre)?.modules.filter(m => m.items.length) ?? [];
+  if (!choisis.length) return dernier ?? modules[0];
+  return choisis.includes(dernier) ? dernier : choisis.find(m => !avancement(m).fini) ?? choisis[0];
+}
 
 // --- Maîtrise : les niveaux vont du plus fragile au plus solide ---
 export const niveau = cle => R.niveaux.find(n => n.cle === cle);

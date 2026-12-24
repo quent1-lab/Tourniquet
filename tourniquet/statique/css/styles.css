@@ -1,0 +1,62 @@
+/* Les styles au choix de chacun. Un style ne donne que des jetons : `data-style` sur la page, ou sur un aperçu.
+   Teinte d'un module vue par le style : --depart + teinte × --pente ; --force règle l'intensité de sa couleur. */
+:root,[data-style=lilas]{
+  color-scheme:light;
+  --encre:#2a1f47;--surencre:#fff;--doux:#61577d;--fond:#f4f0fb;--surface:#fff;--creux:#ebe6f5;--trait:#a195bf;--voile:#2a1f4780;
+  --cadre1:#e3d4fb;--cadre4:#6343b3;--message:#ede5fc;--erreur:#a3283a;
+  --note:#ffe48a;--surnote:#2a1f47;
+  --depart:0;--pente:1;--force:1;
+}
+[data-style=ocean]{
+  color-scheme:light;
+  --encre:oklch(.27 .055 245);--surencre:#fff;--doux:oklch(.48 .045 245);--fond:oklch(.965 .014 235);--surface:#fff;--creux:oklch(.925 .02 235);--trait:oklch(.7 .055 240);--voile:oklch(.27 .055 245/.5);
+  --cadre1:oklch(.89 .055 235);--cadre4:oklch(.48 .11 245);--message:oklch(.935 .035 220);--erreur:#a3283a;
+  --note:#ffe48a;--surnote:#2a1f47;
+  --depart:165;--pente:.39;--force:1;
+}
+[data-style=peche]{
+  color-scheme:light;
+  --encre:oklch(.29 .055 25);--surencre:#fff;--doux:oklch(.49 .05 30);--fond:oklch(.968 .016 50);--surface:#fff;--creux:oklch(.93 .022 45);--trait:oklch(.72 .06 35);--voile:oklch(.29 .055 25/.5);
+  --cadre1:oklch(.9 .055 40);--cadre4:oklch(.5 .12 25);--message:oklch(.94 .035 25);--erreur:#a3283a;
+  --note:#ffe48a;--surnote:#2a1f47;
+  --depart:325;--pente:.27;--force:1;
+}
+[data-style=sauge]{
+  color-scheme:light;
+  --encre:oklch(.28 .035 165);--surencre:#fff;--doux:oklch(.48 .03 160);--fond:oklch(.963 .012 150);--surface:#fff;--creux:oklch(.92 .018 150);--trait:oklch(.7 .04 155);--voile:oklch(.28 .035 165/.5);
+  --cadre1:oklch(.89 .045 155);--cadre4:oklch(.47 .08 160);--message:oklch(.93 .03 155);--erreur:#a3283a;
+  --note:#ffe48a;--surnote:#2a1f47;
+  --depart:0;--pente:1;--force:.62;
+}
+[data-style=nuit]{
+  color-scheme:dark;
+  --encre:#efe9fb;--surencre:#1b1430;--doux:#b5a9d1;--fond:#171126;--surface:#231b38;--creux:#33294d;--trait:#6d5f92;--voile:#0a0614b3;
+  --cadre1:#43346b;--cadre4:#c3abf5;--message:#372b57;--erreur:#ff9d9d;
+  --note:#f3d67a;--surnote:#2a1f47;
+  --depart:0;--pente:1;--force:1;
+}
+
+/* Couleur d'un module : sa teinte (--mh) et son ton viennent de la base.
+   t1 à t4 : surfaces ; t1f à t4f : jauges et courbes ; fin : item terminé. */
+.pm{
+  --th:calc(var(--depart) + var(--mh)*var(--pente));
+  --t1:oklch(.9 calc(.055*var(--force)) var(--th));--t2:oklch(.83 calc(.085*var(--force)) var(--th));--t3:oklch(.73 calc(.115*var(--force)) var(--th));--t4:oklch(.52 calc(.1*var(--force)) var(--th));--sur4:#fff;
+  --t1f:oklch(.81 calc(.09*var(--force)) var(--th));--t2f:oklch(.72 calc(.11*var(--force)) var(--th));--t3f:oklch(.62 calc(.115*var(--force)) var(--th));--t4f:var(--t4);
+  --fin:var(--t4);--surfin:#fff;
+}
+.pm[data-ton=pastel]{
+  --t1:oklch(.94 calc(.035*var(--force)) var(--th));--t2:oklch(.9 calc(.055*var(--force)) var(--th));--t3:oklch(.85 calc(.075*var(--force)) var(--th));--t4:oklch(.78 calc(.095*var(--force)) var(--th));--sur4:var(--encre);
+  --t1f:oklch(.86 calc(.07*var(--force)) var(--th));--t2f:oklch(.8 calc(.09*var(--force)) var(--th));--t3f:oklch(.73 calc(.105*var(--force)) var(--th));--t4f:oklch(.65 calc(.115*var(--force)) var(--th));
+  --fin:var(--t3);--surfin:var(--encre);
+}
+.pm[data-ton=soutenu]{
+  --t1:oklch(.925 calc(.045*var(--force)) var(--th));--t2:oklch(.88 calc(.07*var(--force)) var(--th));--t3:oklch(.82 calc(.095*var(--force)) var(--th));--t4:oklch(.74 calc(.115*var(--force)) var(--th));--sur4:var(--encre);
+  --t1f:oklch(.81 calc(.1*var(--force)) var(--th));--t2f:oklch(.73 calc(.125*var(--force)) var(--th));--t3f:oklch(.64 calc(.14*var(--force)) var(--th));--t4f:oklch(.55 calc(.145*var(--force)) var(--th));
+  --fin:var(--t2);--surfin:var(--encre);
+}
+/* La nuit, les surfaces restent sombres et les jauges s'éclairent à chaque tour. Un aperçu garde son propre style. */
+html[data-style=nuit] .pm:not(.apercu *),.apercu[data-style=nuit] .pm{
+  --t1:oklch(.37 .08 var(--th));--t2:oklch(.42 .09 var(--th));--t3:oklch(.47 .09 var(--th));--t4:oklch(.51 .1 var(--th));--sur4:var(--encre);
+  --t1f:oklch(.5 .08 var(--th));--t2f:oklch(.6 .1 var(--th));--t3f:oklch(.71 .11 var(--th));--t4f:oklch(.82 .1 var(--th));
+  --fin:oklch(.33 .055 var(--th));--surfin:var(--encre);
+}

@@ -89,12 +89,24 @@ def sauvegarder(config: Config, motif: str = "manuelle", garder: int = GARDER) -
 
 
 def trier(dossier: Path, maintenant: datetime) -> None:
-    """Allège les copies continues : toutes celles du jour, puis une par jour pendant un mois."""
+    """Allège les copies automatiques, sauf la plus récente ; celles faites à la main restent.
+
+    Continues : toutes celles du jour, puis une par jour. Aucune ne dépasse un mois : un compte supprimé
+    ne survit pas plus longtemps dans les sauvegardes.
+    """
+
+    def date_de(fichier: Path) -> datetime:
+        return datetime.strptime(fichier.name.split("-")[0], "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+
+    for fichier in dossier.glob("*Z-avant-*.db"):
+        if maintenant - date_de(fichier) > timedelta(days=JOURS):
+            fichier.unlink()
     gardees = set()
-    for fichier in sorted(dossier.glob("*Z-continue.db"), reverse=True):
-        le = datetime.strptime(fichier.name.split("-")[0], "%Y%m%dT%H%M%S%fZ").replace(tzinfo=UTC)
+    for rang, fichier in enumerate(sorted(dossier.glob("*Z-continue.db"), reverse=True)):
+        le = date_de(fichier)
+        gardee = rang == 0
         recente = maintenant - le < TOUTES
-        if not recente and (le.date() in gardees or maintenant - le > timedelta(days=JOURS)):
+        if not gardee and not recente and (le.date() in gardees or maintenant - le > timedelta(days=JOURS)):
             fichier.unlink()
         gardees.add(le.date())
 
@@ -134,11 +146,10 @@ class Continue:
 
     def _passer(self, temoin: sqlite3.Connection) -> None:
         version = temoin.execute("PRAGMA data_version").fetchone()[0]
-        if version == self._version:
-            return
-        sauvegarder(self.config, "continue", garder=10_000)
+        if version != self._version:
+            sauvegarder(self.config, "continue", garder=10_000)
+            self._version = version
         trier(self.config.sauvegardes, datetime.now(UTC))
-        self._version = version
 
 
 def restaurer(config: Config, sauvegarde: Path, forcer: bool = False) -> Path | None:

@@ -138,13 +138,18 @@ def lire_session(c, jeton: str | None) -> tuple[Acteur, dict]:
         raise NonConnecte("Connecte-toi pour continuer.")
     u, s = t.utilisateur.c, t.session.c
     r = c.execute(
-        sa.select(u.id, u.email, u.nom, u.role, u.programme_id)
+        sa.select(u.id, u.email, u.nom, u.role, u.programme_id, u.style)
         .join(t.session, s.utilisateur_id == u.id)
         .where(s.empreinte == secrets.empreinte(jeton), s.expire_le > t.maintenant(), u.actif)
     ).first()
     if not r:
         raise NonConnecte("Connecte-toi pour continuer.")
-    return Acteur(r.id, r.role, r.programme_id), {"nom": r.nom, "email": r.email, "role": r.role}
+    return Acteur(r.id, r.role, r.programme_id), {
+        "nom": r.nom,
+        "email": r.email,
+        "role": r.role,
+        "style": r.style,
+    }
 
 
 def deconnecter(c, jeton: str) -> None:
@@ -264,6 +269,17 @@ def reinitialiser(moteur: sa.Engine, jeton: str, mot_de_passe: str) -> str:
 
 
 # --- Suppression ---
+
+
+def supprimer_le_sien(moteur: sa.Engine, acteur: Acteur, mot_de_passe: str, ip: str, registre: Path) -> None:
+    acteur.exiger("compte:securite")
+    u = t.utilisateur.c
+    with lecture(moteur) as c:
+        r = c.execute(sa.select(u.email, u.mot_de_passe).where(u.id == acteur.utilisateur_id)).one()
+    if not _essai(moteur, acteur.utilisateur_id, ip, r.mot_de_passe, mot_de_passe):
+        raise Interdit("Le mot de passe est incorrect.")
+    with ecriture(moteur) as c:
+        supprimer(c, acteur, r.email, registre)
 
 
 def supprimer(c, acteur: Acteur, email: str, registre: Path) -> None:

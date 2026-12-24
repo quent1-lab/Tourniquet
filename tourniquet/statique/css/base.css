@@ -7,7 +7,7 @@ button,select,input,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
 a{color:inherit}
 [hidden]{display:none!important}
-:focus-visible{outline:3px solid var(--lilas4);outline-offset:2px}
+:focus-visible{outline:3px solid var(--cadre4);outline-offset:2px}
 main:focus{outline:none}
 
 .haut{display:flex;align-items:center;gap:32px;padding:14px 32px;min-height:72px}
@@ -17,7 +17,7 @@ main:focus{outline:none}
 .nav span{max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.3}
 .nav a{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:22px;font-weight:600;color:var(--doux);text-decoration:none}
 .nav svg{width:20px;height:20px}
-.nav [aria-current]{background:var(--encre);color:#fff}
+.nav [aria-current]{background:var(--encre);color:var(--surencre)}
 .vue{padding:8px 32px 60px;max-width:1480px;margin:auto}
 
 .carte{background:var(--surface);border-radius:28px;padding:26px 28px}
@@ -25,9 +25,9 @@ main:focus{outline:none}
 .champ{display:block;margin-bottom:14px;font-weight:600}
 .champ input{display:block;width:100%;height:48px;margin-top:6px;border:0;border-radius:14px;padding:0 14px;background:var(--fond);font-weight:400}
 .champ small{display:block;margin-top:5px;font-weight:400;font-size:14px;color:var(--doux)}
-.principal{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 22px;border-radius:24px;background:var(--encre);color:#fff;font-weight:700;transition:scale .1s}
+.principal{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:8px 22px;border-radius:24px;background:var(--encre);color:var(--surencre);font-weight:700;transition:scale .1s}
 .principal:active{scale:.98}
-.principal:disabled{background:#2a1f4733;color:var(--encre);cursor:default}
+.principal:disabled{background:color-mix(in srgb,var(--encre) 20%,transparent);color:var(--encre);cursor:default}
 .second{min-height:44px;padding:0 18px;border-radius:22px;background:var(--fond);font-weight:600;display:inline-flex;align-items:center;text-decoration:none}
 .message{margin:0 0 14px;font-weight:600}
 .message:empty{display:none}
@@ -49,7 +49,7 @@ main:focus{outline:none}
   .nav span{max-width:100%;line-height:1.1}
   .nav a{flex:1 1 0;min-width:0;flex-direction:column;gap:7px;height:50px;padding:6px 0 0;font-size:13px;line-height:1}
   .nav [aria-current]{background:none;color:var(--encre)}
-  .nav [aria-current] svg{background:var(--lilas1);box-shadow:0 0 0 5px var(--lilas1);border-radius:4px}
+  .nav [aria-current] svg{background:var(--cadre1);box-shadow:0 0 0 5px var(--cadre1);border-radius:4px}
   .vue{padding:6px 12px 96px}
   .carte{border-radius:24px;padding:20px 18px}
 }

@@ -2,7 +2,7 @@
 // l'ordre. S'il en refuse un, l'écran revient en arrière et le dit.
 import { envoyer, remplacer, supprimer } from './api.js';
 import { barre } from './composants/barre.js';
-import { aujourdhui, cleSession, memoire, notes } from './suivi.js';
+import { aujourdhui, cleSession, memoire, notes, oublier } from './suivi.js';
 
 let file = Promise.resolve();
 export const enAttente = () => file;
@@ -14,6 +14,13 @@ function enregistrer(appel, revenir) {
     barre(`Pas enregistré. ${erreur.message}`);
   });
 }
+
+/** Change un réglage. Le programme et l'avancement se relisent ensuite, une fois le réglage enregistré. */
+export function regler(valeurs, revenir) {
+  oublier();
+  enregistrer(() => remplacer('/profil/reglages', valeurs), revenir);
+}
+export const choisirStyle = (style, revenir) => enregistrer(() => remplacer('/profil/style', { style }), revenir);
 
 const chemin = i => `/suivi/items/${i.id}`;
 

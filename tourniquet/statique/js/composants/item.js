@@ -16,7 +16,7 @@ export function ligneItem(i, { valider, evaluer, detail }) {
         autres.length > 0 && el('span', { class: 'aut' }, `, ${autres.slice(0, 2).join(', ')}${autres.length > 2 ? '…' : ''}`),
         el('span', { class: 'nivtxt' })),
       el('button', { type: 'button', class: 'rq', title: 'Modifier la remarque', onclick: () => detail(i, true) }, el('span'))),
-    el('div', { class: 'ets' }, R.etapes.map(e =>
+    el('div', { class: 'ets', variables: { '--ne': R.etapes.length } }, R.etapes.map(e =>
       el('button', { type: 'button', class: 'et', onclick: () => valider(i, e.cle) }, el('span', {}, e.nom),
         el('span', { class: 'jauge' }, Array.from({ length: R.passages }, () => el('b')))))),
     el('div', { class: 'nw' }, el('select', { class: 'niv', 'aria-label': `Maîtrise de l’item ${numero}`,

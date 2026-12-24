@@ -1,0 +1,178 @@
+"""Réglages personnels. Seuls les écarts aux valeurs communes du programme sont enregistrés.
+
+Rien n'est effacé quand un réglage masque un tour, une étape ou une année : tout revient avec lui.
+"""
+
+import re
+
+import sqlalchemy as sa
+
+from tourniquet.acteur import Acteur
+from tourniquet.base import schema as t
+from tourniquet.erreurs import Introuvable, Invalide
+from tourniquet.programme import service as programmes
+
+LIRE, ECRIRE = "suivi:lire", "reglages:ecrire"
+# Les couleurs de chaque style sont dans `statique/css/styles.css`. Le premier vaut par défaut.
+STYLES = {"lilas": "Lilas", "ocean": "Océan", "peche": "Pêche", "sauge": "Sauge", "nuit": "Nuit"}
+PASSAGES_MAX, SESSIONS_MAX = 8, 4
+
+
+def _ecarts(c, acteur: Acteur) -> tuple[dict, set[str], dict[str, bool]]:
+    moi, programme = acteur.utilisateur_id, acteur.programme_id
+    r, m, a, s = t.reglage.c, t.etape_masquee.c, t.annee_choisie.c, t.semestre.c
+    simples = c.execute(
+        sa.select(r.passages, r.sessions, s.id.label("semestre"))
+        .outerjoin(t.semestre, sa.and_(s.id == r.semestre_id, s.archive_le.is_(None)))
+        .where(r.utilisateur_id == moi, r.programme_id == programme)
+    ).mappings()
+    masquees = c.scalars(
+        sa.select(t.etape.c.cle)
+        .join(t.etape_masquee, m.etape_id == t.etape.c.id)
+        .where(m.utilisateur_id == moi, t.etape.c.programme_id == programme)
+    )
+    annees = c.execute(sa.select(a.nom, a.suivie).where(a.utilisateur_id == moi, a.programme_id == programme))
+    return dict(simples.first() or {}), set(masquees), dict(annees.all())
+
+
+def _suivante(annee: str) -> str | None:
+    """L'année universitaire d'après, si elle a commencé."""
+    trouve = re.fullmatch(r"(\d{4})-(\d{4})", annee)
+    if not trouve or int(trouve[2]) > t.maintenant().year:
+        return None
+    return f"{trouve[2]}-{int(trouve[2]) + 1}"
+
+
+def lire(c: sa.Connection, acteur: Acteur) -> dict:
+    """Tous les choix possibles et ce qui est retenu, pour la page des réglages."""
+    acteur.exiger(LIRE)
+    communs = programmes.reglages(c, acteur.programme_id)
+    simples, masquees, annees = _ecarts(c, acteur)
+    toutes = {a: True for a in communs["annees"]} | annees
+    if toutes and (suivante := _suivante(max(toutes))):
+        toutes[suivante] = False
+    s = t.semestre.c
+    semestres = c.execute(
+        sa.select(s.id, s.nom)
+        .where(s.programme_id == acteur.programme_id, s.archive_le.is_(None))
+        .order_by(s.ordre, s.code)
+    )
+    return {
+        "styles": [{"cle": cle, "nom": nom} for cle, nom in STYLES.items()],
+        "passages": simples.get("passages") or communs["passages"],
+        "passages_max": PASSAGES_MAX,
+        "sessions": simples.get("sessions") or communs["sessions"],
+        "sessions_max": SESSIONS_MAX,
+        "semestre": simples.get("semestre"),
+        "semestres": [dict(r) for r in semestres.mappings()],
+        "etapes": [e | {"suivie": e["cle"] not in masquees} for e in communs["etapes"]],
+        "annees": [{"nom": a, "suivie": toutes[a]} for a in sorted(toutes)],
+    }
+
+
+def reglages(c: sa.Connection, acteur: Acteur) -> dict:
+    """Les réglages qui s'appliquent à l'acteur : ceux du programme, corrigés de ses écarts."""
+    acteur.exiger(LIRE)
+    communs = programmes.reglages(c, acteur.programme_id)
+    simples, masquees, annees = _ecarts(c, acteur)
+    retenues = {a: True for a in communs["annees"]} | annees
+    return communs | {
+        "passages": simples.get("passages") or communs["passages"],
+        "sessions": simples.get("sessions") or communs["sessions"],
+        "semestre": simples.get("semestre"),
+        "etapes": [e for e in communs["etapes"] if e["cle"] not in masquees],
+        "annees": sorted(a for a, suivie in retenues.items() if suivie),
+    }
+
+
+def choisir_style(c: sa.Connection, acteur: Acteur, style: str) -> None:
+    acteur.exiger(ECRIRE)
+    if style not in STYLES:
+        raise Invalide("Ce style n'existe pas.")
+    c.execute(t.utilisateur.update().where(t.utilisateur.c.id == acteur.utilisateur_id).values(style=style))
+
+
+def regler(c: sa.Connection, acteur: Acteur, **valeurs) -> None:
+    """Change un ou plusieurs réglages : passages, sessions, semestre, etapes, annees."""
+    acteur.exiger(ECRIRE)
+    p = t.programme.c
+    commun = c.execute(sa.select(p.passages, p.sessions).where(p.id == acteur.programme_id)).first()
+    if not commun:
+        raise Introuvable("Aucun programme n'est rattaché à ce compte.")
+    ecarts = {}
+    for cle, maximum in (("passages", PASSAGES_MAX), ("sessions", SESSIONS_MAX)):
+        if cle in valeurs:
+            valeur = valeurs[cle]
+            if valeur is None or not 1 <= valeur <= maximum:
+                raise Invalide(f"Ce nombre doit être compris entre 1 et {maximum}.")
+            ecarts[cle] = None if valeur == getattr(commun, cle) else valeur
+    if "semestre" in valeurs:
+        ecarts["semestre_id"] = _semestre(c, acteur, valeurs["semestre"])
+    if ecarts:
+        _ecrire(c, acteur, ecarts)
+    if "etapes" in valeurs:
+        _choisir_etapes(c, acteur, valeurs["etapes"])
+    if "annees" in valeurs:
+        _choisir_annees(c, acteur, valeurs["annees"])
+
+
+def _semestre(c, acteur: Acteur, ident: str | None) -> str | None:
+    s = t.semestre.c
+    if ident is not None and not c.scalar(
+        sa.select(s.id).where(s.id == ident, s.programme_id == acteur.programme_id, s.archive_le.is_(None))
+    ):
+        raise Introuvable("Ce semestre n'est pas dans ton programme.")
+    return ident
+
+
+def _ecrire(c, acteur: Acteur, ecarts: dict) -> None:
+    r = t.reglage.c
+    cle = {"utilisateur_id": acteur.utilisateur_id, "programme_id": acteur.programme_id}
+    condition = sa.and_(r.utilisateur_id == acteur.utilisateur_id, r.programme_id == acteur.programme_id)
+    if not c.execute(t.reglage.update().where(condition).values(**ecarts)).rowcount:
+        c.execute(t.reglage.insert().values(**cle, **ecarts))
+
+
+def _choisir_etapes(c, acteur: Acteur, cles: list[str] | None) -> None:
+    e, m = t.etape.c, t.etape_masquee.c
+    toutes = dict(c.execute(sa.select(e.cle, e.id).where(e.programme_id == acteur.programme_id)).all())
+    if not cles or not set(cles) <= set(toutes):
+        raise Invalide("Garde au moins une étape de ton programme.")
+    c.execute(
+        t.etape_masquee.delete().where(
+            m.utilisateur_id == acteur.utilisateur_id, m.etape_id.in_(toutes.values())
+        )
+    )
+    masquees = [ident for cle, ident in toutes.items() if cle not in cles]
+    if masquees:
+        c.execute(
+            t.etape_masquee.insert(),
+            [{"utilisateur_id": acteur.utilisateur_id, "etape_id": x} for x in masquees],
+        )
+
+
+def _choisir_annees(c, acteur: Acteur, noms: list[str] | None) -> None:
+    possibles = {a["nom"] for a in lire(c, acteur)["annees"]}
+    if not noms or not set(noms) <= possibles:
+        raise Invalide("Garde au moins une des années proposées.")
+    communes = set(programmes.reglages(c, acteur.programme_id)["annees"])
+    a = t.annee_choisie.c
+    c.execute(
+        t.annee_choisie.delete().where(
+            a.utilisateur_id == acteur.utilisateur_id, a.programme_id == acteur.programme_id
+        )
+    )
+    ecarts = {x: True for x in set(noms) - communes} | {x: False for x in communes - set(noms)}
+    if ecarts:
+        c.execute(
+            t.annee_choisie.insert(),
+            [
+                {
+                    "utilisateur_id": acteur.utilisateur_id,
+                    "programme_id": acteur.programme_id,
+                    "nom": nom,
+                    "suivie": suivie,
+                }
+                for nom, suivie in ecarts.items()
+            ],
+        )
