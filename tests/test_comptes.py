@@ -207,7 +207,7 @@ def test_le_site_s_installe(client):
     m = r.json()
     assert m["display"] == "standalone" and client.get(m["start_url"]).status_code == 200
     assert {"192x192", "512x512"} <= {i["sizes"] for i in m["icons"]}
-    icones = {i["src"]: i["sizes"] for i in m["icons"]} | {"/statique/icones/pomme-180.png": "180x180"}
+    icones = {i["src"]: i["sizes"] for i in m["icons"]} | {"/statique/icones/souris-pomme-180.png": "180x180"}
     for adresse, taille in icones.items():
         png = client.get(adresse).content
         assert "x".join(str(int.from_bytes(png[k : k + 4])) for k in (16, 20)) == taille
