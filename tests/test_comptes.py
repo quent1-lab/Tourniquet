@@ -1,3 +1,5 @@
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
@@ -8,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from tourniquet import base
 from tourniquet.base import schema as t
-from tourniquet.comptes import service
+from tourniquet.comptes import secrets, service
 from tourniquet.config import Config
 from tourniquet.erreurs import Conflit, Introuvable, NonConnecte, TropDeTentatives
 from tourniquet.web import creer_app
@@ -199,3 +201,28 @@ def test_cookie_https(moteur, config, tmp_path, admin):
     with TestClient(creer_app(c), base_url="https://testserver", headers={"Origin": c.adresse}) as client:
         entete = connexion(client).headers["set-cookie"]
         assert entete.startswith("__Host-session=") and "Secure" in entete
+
+
+def test_les_calculs_de_mot_de_passe_sont_limites(monkeypatch):
+    """Chacun prend 64 Mo : sans limite, une vague de connexions épuise la mémoire du serveur."""
+    verrou, en_cours, pic = threading.Lock(), 0, 0
+
+    class Temoin:
+        def _calculer(self, *_):
+            nonlocal en_cours, pic
+            with verrou:
+                en_cours += 1
+                pic = max(pic, en_cours)
+            time.sleep(0.02)
+            with verrou:
+                en_cours -= 1
+            return True
+
+        hash = verify = _calculer
+
+    monkeypatch.setattr(secrets, "_hacheur", Temoin())
+    with ThreadPoolExecutor(12) as fils:
+        faits = [fils.submit(secrets.verifier, "x", MDP) for _ in range(12)]
+        faits += [fils.submit(secrets.hacher, MDP) for _ in range(12)]
+        assert all(f.result() for f in faits)
+    assert pic == secrets.CALCULS_SIMULTANES
