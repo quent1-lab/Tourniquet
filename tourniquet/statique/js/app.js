@@ -1,6 +1,7 @@
 import { enAttente } from './actions.js';
 import { lire, quandDeconnecte } from './api.js';
 import { fermerBarre } from './composants/barre.js';
+import { droits } from './composants/correction.js';
 import { detailOuvert } from './composants/detail.js';
 import { $, el, icone } from './dom.js';
 import * as accueil from './pages/accueil.js';
@@ -92,6 +93,7 @@ export async function demarrer() {
     vue.replaceChildren(erreurVue(erreur));
     return;
   }
+  droits.admin = etat.compte?.role === 'admin';
   if (etat.compte) appliquerStyle(etat.compte.style);
   suivi.oublier();
   fermerBarre();

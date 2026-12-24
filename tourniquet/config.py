@@ -21,6 +21,10 @@ class Config:
     def url_base(self) -> str:
         return self.base or f"sqlite:///{self.dossier / 'tourniquet.db'}"
 
+    def lien(self, jeton: str) -> str:
+        """Après le #, le jeton n'est jamais envoyé au serveur avec l'adresse."""
+        return f"{self.adresse}/#lien={jeton}"
+
     @property
     def https(self) -> bool:
         return self.adresse.startswith("https://")

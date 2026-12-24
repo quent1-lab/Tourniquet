@@ -97,6 +97,11 @@ def _etat(c: sa.Connection, programme_id: str) -> dict[str, dict[str, dict]]:
     return etat
 
 
+def _retire_ici(ligne: dict) -> bool:
+    """Retirée à la main : le dernier fichier la contenait encore."""
+    return ligne["archive"] and bool(ligne["importe"])
+
+
 def _fusion(ancien: dict, nouveau: dict, ecraser: bool, contenu: Contenu) -> tuple[dict, dict, dict]:
     """Valeurs retenues, champs changés, corrections manuelles que le fichier contredit."""
     valeurs, changes, corrections = {}, {}, {}
@@ -107,7 +112,8 @@ def _fusion(ancien: dict, nouveau: dict, ecraser: bool, contenu: Contenu) -> tup
         orphelin = (champ == "module" and actuel not in contenu.modules) or (
             champ == "semestre" and actuel not in contenu.semestres
         )
-        if actuel != voulu and actuel != dernier and not ecraser and not orphelin:
+        # Sans valeurs d'un fichier précédent, rien ne distingue une correction : le fichier fait foi.
+        if ancien["importe"] and actuel != voulu and actuel != dernier and not ecraser and not orphelin:
             retenu = actuel
             if voulu != dernier:
                 corrections[champ] = {"ici": actuel, "fichier": voulu}
@@ -144,7 +150,7 @@ def _preparer(
         raise Invalide("Deux items du fichier sont rattachés à la même ligne.")
 
     fichier = {"semestre": contenu.semestres, "module": contenu.modules, "ligne": contenu.lignes}
-    ajoutes, archives = {}, {}
+    ajoutes, archives, ajoutes_ici = {}, {}, {}
     for sorte, entrees in fichier.items():
         vus = set()
         for code, voulu in entrees.items():
@@ -160,6 +166,10 @@ def _preparer(
                     ajoutes[code] = voulu
                 continue
             vus.add(source)
+            if sorte == "ligne" and source == code and _retire_ici(ancien) and not ecraser:
+                presence = {"présence": {"ici": "retiré", "fichier": "présent"}}
+                rapport.corrections.append(reference | {"champs": presence})
+                continue
             valeurs, changes, corrections = _fusion(ancien, voulu, ecraser, contenu)
             if source != code:
                 changes["code"] = {"avant": source, "apres": code}
@@ -177,7 +187,12 @@ def _preparer(
                     {"avant": _resume(source, ancien["valeurs"]), "apres": _resume(code, valeurs)}
                 )
         for code, ancien in etat[sorte].items():
-            if code not in vus and not ancien["archive"]:
+            garde = (
+                sorte == "ligne" and not ancien["importe"] and ancien["valeurs"]["module"] in contenu.modules
+            )
+            if garde and code not in vus and not ancien["archive"]:
+                ajoutes_ici[code] = ancien["valeurs"]
+            elif code not in vus and not ancien["archive"]:
                 a_archiver.append((sorte, ancien["id"]))
                 v = ancien["valeurs"]
                 rapport.archivages.append({"sorte": sorte} | (_resume(code, v) if sorte == "ligne" else v))
@@ -185,7 +200,7 @@ def _preparer(
                     archives[code] = v
 
     for code, v in ajoutes.items():
-        candidats = [_resume(a, w) for a, w in archives.items() if _ressemble(v, w)]
+        candidats = [_resume(a, w) for a, w in (archives | ajoutes_ici).items() if _ressemble(v, w)]
         if candidats:
             rapport.ressemblances.append({"nouveau": _resume(code, v), "anciens": candidats})
 
@@ -267,10 +282,12 @@ def appliquer(
         if op.sorte != "ligne":
             ids[op.sorte][op.code] = ident
         else:
-            _ecrire_colleges(c, ident, noms, colleges)
+            ecrire_colleges(c, ident, noms, colleges)
     for sorte, ident in a_archiver:
         table = tables[sorte]
-        c.execute(table.update().where(table.c.id == ident).values(archive_le=maintenant))
+        # Ce que le dernier fichier ne contient plus n'a plus de valeurs importées.
+        oubli = {"importe": {}} if sorte == "ligne" else {}
+        c.execute(table.update().where(table.c.id == ident).values(archive_le=maintenant, **oubli))
     return rapport
 
 
@@ -288,7 +305,7 @@ def _liberer_codes(c: sa.Connection, programme_id: str, operations: list[_Operat
             c.execute(t.ligne.update().where(li.id == occupant).values(code_import=f"ancien:{occupant}"))
 
 
-def _ecrire_colleges(c, ligne_id: str, noms: list[str], connus: dict[str, str]) -> None:
+def ecrire_colleges(c, ligne_id: str, noms: list[str], connus: dict[str, str]) -> None:
     c.execute(t.ligne_college.delete().where(t.ligne_college.c.ligne_id == ligne_id))
     for rang, nom in enumerate(noms):
         if nom not in connus:

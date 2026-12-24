@@ -1,8 +1,8 @@
 import { enAttente } from '../actions.js';
 import { envoyer, lire } from '../api.js';
+import { carteComptes, carteProgramme } from '../composants/administration.js';
 import { carteAnnales, carteRevisions, carteStyle } from '../composants/reglages.js';
 import { $, champ, el, formulaire } from '../dom.js';
-import { carteImport } from './import.js';
 
 export const titre = 'Profil';
 
@@ -69,10 +69,11 @@ function carteDonnees(demarrer) {
 export async function dessiner({ etat, demarrer }) {
   const { compte, version, source } = etat;
   await enAttente();
-  const [profil, administration] = await Promise.all([lire('/profil'), compte.role === 'admin' && carteImport()]);
+  const [profil, administration] = await Promise.all([lire('/profil'), compte.role === 'admin' && Promise.all([carteComptes(compte), carteProgramme()])]);
   return el('div', { class: 'profil' },
     el('div', {}, carteStyle(profil), carteRevisions(profil)),
-    el('div', {}, carteAnnales(profil), carteCompte(compte, demarrer), carteDonnees(demarrer), administration,
-      el('p', { class: 'doux' }, `Tourniquet ${version}, logiciel libre sous licence AGPL. `,
-        el('a', { href: source, rel: 'noreferrer', target: '_blank' }, 'Code source'))));
+    el('div', {}, carteAnnales(profil), carteCompte(compte, demarrer), carteDonnees(demarrer)),
+    administration && administration.map(carte => el('div', {}, carte)),
+    el('p', { class: 'doux' }, `Tourniquet ${version}, logiciel libre sous licence AGPL. `,
+      el('a', { href: source, rel: 'noreferrer', target: '_blank' }, 'Code source')));
 }

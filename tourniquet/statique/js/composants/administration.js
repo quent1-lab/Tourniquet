@@ -1,0 +1,99 @@
+// Cartes du profil réservées à l'administration : comptes et programme.
+import { envoyer, lire } from '../api.js';
+import { enAttente, remettreItem, retirerItem } from '../actions.js';
+import { champ, el, formulaire, remplir } from '../dom.js';
+import { preparerImport } from '../pages/import.js';
+import { pluriel, quand } from '../suivi.js';
+import { barre } from './barre.js';
+import { changer, ouvrirCorrection } from './correction.js';
+
+const JOUR = 86_400_000;
+const bouton = (nom, onclick) => el('button', { type: 'button', class: 'second', onclick }, nom);
+const personne = (nom, aide, ...boutons) => el('li', {}, el('span', {}, nom, el('small', {}, aide)),
+  boutons.some(Boolean) && el('div', { class: 'rangee' }, boutons));
+
+/** Le presse-papiers n'existe qu'en HTTPS ; sinon, le lien reste sélectionné et la copie se fait à l'ancienne. */
+async function copier(saisie) {
+  saisie.select();
+  try {
+    await navigator.clipboard.writeText(saisie.value);
+    return true;
+  } catch {
+    return document.execCommand('copy');
+  }
+}
+
+export async function carteComptes(compte) {
+  const boite = el('div', { role: 'status' });
+  const liste = el('ul', { class: 'gens' });
+
+  function montrerLien(titre, duree, lien) {
+    const saisie = el('input', { readonly: true, value: lien, 'aria-label': 'Lien à envoyer' });
+    remplir(boite, el('div', { class: 'boite-lien' },
+      el('p', {}, el('b', {}, titre), el('br'), `Copie-le maintenant : il ne sera plus affiché. Il marche une seule fois, pendant ${duree}.`),
+      el('div', { class: 'ligne-lien' }, saisie, el('button', { type: 'button', class: 'principal', async onclick(e) {
+        const b = e.currentTarget;
+        b.textContent = await copier(saisie) ? 'Copié' : 'Sélectionné';
+      } }, 'Copier'))));
+  }
+  async function inviter(email, titre = `Lien d’invitation pour ${email}`) {
+    const { lien } = await envoyer('/admin/invitations', { email });
+    montrerLien(titre, '7 jours', lien);
+    await relire();
+  }
+  /** Une demande hors formulaire : son échec se dit dans la barre. */
+  const tenter = f => async () => { try { await f(); } catch (erreur) { barre(erreur.message); } };
+
+  async function relire() {
+    const { comptes, invitations } = await lire('/admin/comptes');
+    remplir(liste,
+      ...invitations.map(({ email, expire_le: fin }) => personne(email,
+        `Invitation en attente, encore ${pluriel(Math.max(1, Math.round((new Date(fin) - Date.now()) / JOUR)), 'jour')}`,
+        bouton('Nouveau lien', tenter(() => inviter(email, `Nouveau lien pour ${email}, l’ancien ne marche plus`))),
+        bouton('Annuler', tenter(async () => {
+          await envoyer('/admin/invitations/annulation', { email });
+          boite.replaceChildren();
+          await relire();
+          barre('Invitation annulée, le lien ne marche plus');
+        })))),
+      ...comptes.map(({ email, nom, cree_le: debut }) => personne(email === compte.email ? `${nom} (toi)` : nom,
+        `${email}, inscription : ${quand(debut).toLowerCase()}`,
+        email !== compte.email && bouton('Mot de passe oublié', tenter(async () => {
+          const { lien } = await envoyer('/admin/liens/mot-de-passe', { email });
+          montrerLien(`Lien pour que ${nom} choisisse un nouveau mot de passe`, '24 heures', lien);
+        })))));
+  }
+  await relire();
+  return el('section', { class: 'carte' }, el('h2', {}, 'Comptes'),
+    el('p', { class: 'aide' }, 'Crée un lien et envoie-le toi-même. Tu ne vois pas l’avancement des autres.'),
+    el('div', { class: 'inviter' }, formulaire({
+      champs: [champ('email', 'Adresse de la personne invitée', { type: 'email', autocomplete: 'off', maxlength: 254 })],
+      bouton: 'Créer le lien',
+      async envoyer({ email }, form) {
+        await inviter(email.trim());
+        form.reset();
+      },
+    })), boite, liste);
+}
+
+export async function carteProgramme() {
+  const retires = el('div');
+  async function relire() {
+    const items = await lire('/admin/items/retires');
+    remplir(retires, items.length > 0 && el('h3', {}, 'Items retirés'),
+      items.length > 0 && el('ul', { class: 'gens' }, items.map(i => personne(`${i.numero ?? '?'} ${i.libelle}`, i.module,
+        bouton('Remettre', async () => {
+          try {
+            await changer(() => remettreItem(i.id), 'Item remis dans le programme', () => retirerItem(i.id));
+          } catch (erreur) { barre(erreur.message); }
+        })))));
+  }
+  const [{ commande, rapport }] = await Promise.all([preparerImport(relire), relire()]);
+  return el('section', { class: 'carte' }, el('h2', {}, 'Programme'),
+    el('p', { class: 'aide' }, 'Pour corriger un item, ouvre son détail puis « Corriger cet item ». Un import se relit avant de s’appliquer.'),
+    el('div', { class: 'rangee' }, bouton('Ajouter un item', async () => {
+      await enAttente();
+      try { await ouvrirCorrection(); } catch (erreur) { barre(erreur.message); }
+    }), commande),
+    rapport, retires);
+}

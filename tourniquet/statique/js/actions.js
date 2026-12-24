@@ -22,7 +22,7 @@ export function regler(valeurs, revenir) {
 }
 export const choisirStyle = (style, revenir) => enregistrer(() => remplacer('/profil/style', { style }), revenir);
 
-/** Change plusieurs items d'un coup, à son tour dans la file. L'écran attend la réponse, puis tout se relit. */
+/** Un changement qui touche plus que l'écran en cours, à son tour dans la file. L'écran attend la réponse, puis tout se relit. */
 function enLot(appel) {
   const fait = file.then(appel);
   file = fait.catch(() => {}); // l'erreur revient à l'appelant
@@ -31,6 +31,13 @@ function enLot(appel) {
 /** Rend l'identifiant de l'ajout, ou rien si ces tours y étaient déjà. */
 export const completer = cibles => enLot(async () => (await envoyer('/suivi/lots', { cibles })).id);
 export const defaire = ident => enLot(() => supprimer(`/suivi/lots/${ident}`));
+
+// Programme, pour l'administration.
+export const corrigerItem = (id, corps) => enLot(() => remplacer(`/admin/items/${id}`, corps));
+export const ajouterItem = corps => enLot(async () => (await envoyer('/admin/items', corps)).id);
+export const retirerItem = id => enLot(() => supprimer(`/admin/items/${id}`));
+export const remettreItem = id => enLot(() => envoyer(`/admin/items/${id}/retablir`));
+
 export const commencer = () => envoyer('/profil/depart');
 
 const chemin = i => `/suivi/items/${i.id}`;

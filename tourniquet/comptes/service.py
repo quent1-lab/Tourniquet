@@ -205,6 +205,28 @@ def inviter(c, acteur: Acteur, email: str, programme_id: str | None, role: str =
     )
 
 
+def annuler_invitation(c, acteur: Acteur, email: str) -> None:
+    acteur.exiger_admin()
+    li = t.lien_acces.c
+    c.execute(t.lien_acces.delete().where(li.email == normaliser_email(email), li.type == "invitation"))
+
+
+def lister(c, acteur: Acteur) -> dict:
+    """Les comptes et les invitations en attente. Rien sur l'avancement de chacun."""
+    acteur.exiger_admin()
+    u, li = t.utilisateur.c, t.lien_acces.c
+    comptes = c.execute(sa.select(u.id, u.email, u.nom, u.role, u.cree_le).order_by(u.cree_le, u.id))
+    attente = c.execute(
+        sa.select(li.email, li.expire_le)
+        .where(li.type == "invitation", li.utilise_le.is_(None), li.expire_le > t.maintenant())
+        .order_by(li.cree_le.desc())
+    )
+    return {
+        "comptes": [dict(r) for r in comptes.mappings()],
+        "invitations": [dict(r) for r in attente.mappings()],
+    }
+
+
 def lien_mot_de_passe(c, acteur: Acteur, email: str) -> str:
     acteur.exiger_admin()
     email = normaliser_email(email)

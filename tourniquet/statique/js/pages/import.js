@@ -5,8 +5,8 @@ import { oublier } from '../suivi.js';
 const nommer = i => `${i.numero ?? '–'} ${i.libelle}`;
 const compte = (n, un, plusieurs) => n > 0 && el('li', {}, `${n} ${n > 1 ? plusieurs : un}`);
 
-/** Import d'un programme : on choisit un fichier, on relit ce qui changerait, puis on applique. */
-export async function carteImport() {
+/** Import d'un programme : on choisit un fichier, on relit ce qui changerait, puis on applique ; `fini` est alors appelé. */
+export async function preparerImport(fini) {
   const programmes = await lire('/admin/programmes');
   const rapport = el('div', { 'aria-live': 'polite' });
   const cible = el('select', { 'aria-label': 'Programme', onchange: () => rapport.replaceChildren() },
@@ -29,6 +29,7 @@ export async function carteImport() {
     try {
       const r = await envoyer(`${chemin()}/import`, { fichier, rattachements, ecraser, empreinte });
       oublier();
+      await fini();
       rapport.replaceChildren(el('p', { class: 'message', role: 'status' }, `Import terminé : ${r.items} items.`));
     } catch (e) { erreur(e); }
   }
@@ -74,9 +75,6 @@ export async function carteImport() {
     } catch { return erreur(new Error('Ce fichier n’est pas un JSON lisible.')); } finally { e.target.value = ''; }
     await simuler();
   } });
-  return el('section', { class: 'carte' }, el('h2', {}, 'Importer un programme'),
-    el('p', { class: 'doux' }, 'Rien ne change avant que tu aies relu le résultat.'),
-    el('div', { class: 'rangee' }, programmes.length > 1 && cible,
-      el('button', { class: 'second', onclick: () => choisir.click() }, 'Choisir un fichier'), choisir),
-    rapport);
+  return { rapport, commande: el('span', { class: 'importer' }, programmes.length > 1 && cible,
+    el('button', { type: 'button', class: 'second', onclick: () => choisir.click() }, 'Importer un fichier'), choisir) };
 }

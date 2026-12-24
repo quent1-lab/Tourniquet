@@ -73,6 +73,25 @@ def _ajouter(dans: dict, code: str, valeurs: dict, quoi: str) -> None:
     dans[code] = valeurs
 
 
+def lire_item(i: dict, ou: str) -> dict[str, Any]:
+    """Ce qu'un item dit de lui-même, qu'il vienne d'un fichier ou d'une correction."""
+    autres = i.get("autres_colleges") or []
+    if not isinstance(autres, list):
+        raise Invalide(f"{ou} : « autres_colleges » doit être une liste.")
+    noms = [_texte({"college": n}, "college", ou, 200) for n in [i.get("college"), *autres]]
+    if any(noms[1:]) and not noms[0]:
+        raise Invalide(f"{ou} : des collèges secondaires sans collège principal.")
+    page = page_lisa(_texte(i, "lien_lisa", ou, 2000), ou)
+    if page and len(page) > 500:
+        raise Invalide(f"{ou} : nom de fiche LISA trop long.")
+    return {
+        "numero": _entier(i, "numero", ou),
+        "libelle": _texte(i, "libelle", ou, 500, requis=True),
+        "page_lisa": page,
+        "colleges": list(dict.fromkeys(n for n in noms if n)),
+    }
+
+
 def lire(donnees: Any) -> Contenu:
     contenu = Contenu()
     for rang_s, s in enumerate(_liste(donnees, "semestres", "Fichier"), 1):
@@ -110,27 +129,15 @@ def lire(donnees: Any) -> Contenu:
             for rang_i, i in enumerate(_liste(m, "items", nom_m), 1):
                 ou = f"{nom_m}, item {rang_i}"
                 code = _texte(i, "id", ou, 60, requis=True)
-                autres = i.get("autres_colleges") or []
-                if not isinstance(autres, list):
-                    raise Invalide(f"{ou} : « autres_colleges » doit être une liste.")
-                noms = [_texte({"college": n}, "college", ou, 200) for n in [i.get("college"), *autres]]
-                if autres and not noms[0]:
-                    raise Invalide(f"{ou} : des collèges secondaires sans collège principal.")
-                page = page_lisa(_texte(i, "lien_lisa", ou, 2000), ou)
-                if page and len(page) > 500:
-                    raise Invalide(f"{ou} : nom de fiche LISA trop long.")
                 _ajouter(
                     contenu.lignes,
                     code,
                     {
                         "module": code_m,
                         "ordre": _entier(i, "ordre", ou, rang_i),
-                        "numero": _entier(i, "numero", ou),
-                        "libelle": _texte(i, "libelle", ou, 500, requis=True),
-                        "page_lisa": page,
                         "note_import": _texte(i, "note_import", ou, 500),
-                        "colleges": list(dict.fromkeys(n for n in noms if n)),
-                    },
+                    }
+                    | lire_item(i, ou),
                     "L'item",
                 )
     if not contenu.lignes:

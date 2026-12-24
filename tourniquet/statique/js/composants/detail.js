@@ -3,6 +3,7 @@ import { dater, evaluer, remarquer, retirer, valider } from '../actions.js';
 import { $, el, icone, remplir } from '../dom.js';
 import { aujourdhui, avancement, fois, lienLisa, R } from '../suivi.js';
 import { fermerBarre } from './barre.js';
+import { droits, ouvrirCorrection } from './correction.js';
 import { ton } from './module.js';
 
 const volet = $('dialog');
@@ -64,7 +65,11 @@ export function ouvrirDetail(i, change, versRemarque = false) {
           clearTimeout(minuteur);
           minuteur = setTimeout(garder, 700);
         } }, i.remarque),
-        el('small', {}, 'N’écris jamais d’information sur un patient.'))));
+        el('small', {}, 'N’écris jamais d’information sur un patient.')),
+      droits.admin && el('div', { class: 'corriger' }, el('button', { type: 'button', class: 'second', onclick() {
+        garder();
+        ouvrirCorrection(i);
+      } }, 'Corriger cet item'))));
     volet.scrollTop = haut;
   }
 

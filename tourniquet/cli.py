@@ -121,13 +121,13 @@ def creer_admin(config: Config, a) -> None:
 def inviter(config: Config, a) -> None:
     with base.ecriture(a.moteur) as c:
         jeton = comptes.inviter(c, SYSTEME, a.email, _programme(c, a.programme), a.role)
-    print(f"À transmettre à cette personne, valable 7 jours :\n{config.adresse}/#lien={jeton}")
+    print(f"À transmettre à cette personne, valable 7 jours :\n{config.lien(jeton)}")
 
 
 def nouveau_mot_de_passe(config: Config, a) -> None:
     with base.ecriture(a.moteur) as c:
         jeton = comptes.lien_mot_de_passe(c, SYSTEME, a.email)
-    print(f"À transmettre à cette personne, valable 24 heures :\n{config.adresse}/#lien={jeton}")
+    print(f"À transmettre à cette personne, valable 24 heures :\n{config.lien(jeton)}")
 
 
 def supprimer_compte(config: Config, a) -> None:

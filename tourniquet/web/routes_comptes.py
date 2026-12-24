@@ -21,6 +21,10 @@ class Lien(BaseModel):
     jeton: str = Texte
 
 
+class Adresse(BaseModel):
+    email: str = Texte
+
+
 class Invitation(Lien):
     nom: str = Texte
     mot_de_passe: str = Texte
@@ -62,6 +66,34 @@ def deconnexion(ctx: Ctx, reponse: Response):
 def mot_de_passe(corps: Changement, acteur: Connecte, ctx: Ctx, reponse: Response):
     jeton = service.changer_mot_de_passe(ctx.moteur, acteur, corps.actuel, corps.nouveau, ctx.ip)
     ctx.garder_session(reponse, jeton)
+
+
+# --- Administration : le lien est rendu une seule fois, la base n'en garde qu'une empreinte ---
+
+
+@routes.get("/admin/comptes")
+def comptes(acteur: Connecte, ctx: Ctx):
+    with lecture(ctx.moteur) as c:
+        return service.lister(c, acteur)
+
+
+@routes.post("/admin/invitations")
+def inviter(corps: Adresse, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        jeton = service.inviter(c, acteur, corps.email, acteur.programme_id)
+    return {"lien": ctx.config.lien(jeton)}
+
+
+@routes.post("/admin/invitations/annulation", status_code=204)
+def annuler_invitation(corps: Adresse, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.annuler_invitation(c, acteur, corps.email)
+
+
+@routes.post("/admin/liens/mot-de-passe")
+def lien_mot_de_passe(corps: Adresse, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        return {"lien": ctx.config.lien(service.lien_mot_de_passe(c, acteur, corps.email))}
 
 
 # Le jeton arrive dans le corps d'un POST, jamais dans une adresse : ni journal, ni aperçu de messagerie.

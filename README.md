@@ -6,7 +6,7 @@ Le programme est commun à une faculté, l'avancement appartient à chacun. Quan
 
 ## État du projet
 
-Le site est utilisable, pas encore éprouvé à plusieurs. Il importe un programme, gère des comptes sur invitation, et chacun y coche ses étapes, note ses annales, écrit ses remarques et voit où il en est. Les invitations se créent pour l'instant en ligne de commande.
+Le site est utilisable, pas encore éprouvé à plusieurs. Il importe un programme, gère des comptes sur invitation, et chacun y coche ses étapes, note ses annales, écrit ses remarques et voit où il en est.
 
 ## Installation
 
@@ -28,6 +28,12 @@ Le site répond alors sur http://localhost:8000. Un programme fictif, `exemples/
 L'import commence toujours par une simulation. Elle compte les ajouts et les retraits, et surtout elle signale les cas où des cases cochées pourraient passer d'un item à un autre, par exemple un numéro qui change ou un item qui revient sous un nouveau code. Rien n'est écrit avant que cette simulation ait été relue et confirmée. Un item retiré du fichier est archivé, jamais effacé.
 
 L'identifiant de chaque item (`id`) doit rester le même d'une version du fichier à l'autre, même si l'item change de module.
+
+## Administrer le site
+
+Un compte d'administration trouve deux cartes de plus au bas de sa page Profil. La première sert à inviter : elle donne un lien valable sept jours, une seule fois, que l'on envoie soi-même, car le site n'expédie aucun courriel. Elle dépanne aussi quelqu'un qui a perdu son mot de passe. L'avancement des autres n'y apparaît pas.
+
+La seconde concerne le programme. Un item se corrige depuis son détail : numéro, intitulé, module, collèges, fiche LISA. On peut en ajouter, en retirer, en remettre. Tout cela vaut aussitôt pour tout le monde et résiste aux imports suivants, qui signalent les différences avec le fichier sans les écraser, sauf si on le demande.
 
 ## Ce que chacun règle pour soi
 
