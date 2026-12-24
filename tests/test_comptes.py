@@ -196,6 +196,21 @@ def test_entetes_et_erreur_sans_fuite(client):
     assert "frame-ancestors 'none'" in r.headers["content-security-policy"]
 
 
+def test_le_site_s_installe(client):
+    """Ce que demandent les navigateurs : un manifeste lisible et des icônes à la taille annoncée."""
+    page = client.get("/").text
+    r = client.get("/statique/application.webmanifest")
+    assert r.headers["content-type"].startswith("application/manifest+json")
+    m = r.json()
+    assert m["display"] == "standalone" and client.get(m["start_url"]).status_code == 200
+    assert {"192x192", "512x512"} <= {i["sizes"] for i in m["icons"]}
+    icones = {i["src"]: i["sizes"] for i in m["icons"]} | {"/statique/icones/pomme-180.png": "180x180"}
+    for adresse, taille in icones.items():
+        png = client.get(adresse).content
+        assert "x".join(str(int.from_bytes(png[k : k + 4])) for k in (16, 20)) == taille
+    assert 'rel="manifest"' in page and 'rel="apple-touch-icon"' in page
+
+
 def test_cookie_https(moteur, config, tmp_path, admin):
     c = Config(dossier=tmp_path, base=config.base, adresse="https://testserver")
     with TestClient(creer_app(c), base_url="https://testserver", headers={"Origin": c.adresse}) as client:

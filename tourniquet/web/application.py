@@ -1,5 +1,6 @@
 """Assemblage de l'application."""
 
+import mimetypes
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -16,6 +17,8 @@ from tourniquet.web import routes_comptes, routes_planning, routes_profil, route
 from tourniquet.web.securite import proteger
 
 STATIQUE = Path(__file__).parent.parent / "statique"
+# Le type du fichier d'installation manque à certains systèmes.
+mimetypes.add_type("application/manifest+json", ".webmanifest")
 STATUTS = {
     "invalide": 422,
     "non_connecte": 401,

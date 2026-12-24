@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Tourniquet",
+  "short_name": "Tourniquet",
+  "description": "Suivi des révisions de médecine, item par item",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f4f0fb",
+  "theme_color": "#f4f0fb",
+  "icons": [
+    { "src": "/statique/icones/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/statique/icones/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/statique/icones/masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -71,3 +71,9 @@
   .lot .bout .val{flex:1}
   .choisir{padding-bottom:230px}
 }
+
+/* Installer sur le téléphone */
+.installation dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:14px 0 0}
+.installation dt{font-weight:700}
+.installation dd{margin:0}
+.installation .second{margin-top:14px}

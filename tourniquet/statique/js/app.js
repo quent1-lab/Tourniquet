@@ -12,7 +12,7 @@ import * as lien from './pages/lien.js';
 import * as planning from './pages/planning.js';
 import * as profil from './pages/profil.js';
 import * as semestre from './pages/semestre.js';
-import { appliquerStyle } from './styles.js';
+import { appliquerStyle, teinterCadre } from './styles.js';
 import * as suivi from './suivi.js';
 
 // Une page : { titre, dessiner(contexte) → élément, suivi : a besoin du programme }. En ajouter une se fait ici.
@@ -102,6 +102,7 @@ export async function demarrer() {
 }
 
 quandDeconnecte(demarrer);
+teinterCadre();
 addEventListener('hashchange', () => {
   if (location.hash.startsWith('#lien=') || !etat?.compte) demarrer();
   else { fermerBarre(); montrer(); }

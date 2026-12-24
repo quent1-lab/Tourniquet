@@ -1,6 +1,7 @@
 import { enAttente } from '../actions.js';
 import { envoyer, lire } from '../api.js';
 import { carteComptes, carteProgramme, etatCopie, etatMiseAJour } from '../composants/administration.js';
+import { carteInstallation } from '../composants/installation.js';
 import { carteAnnales, carteRevisions, carteStyle } from '../composants/reglages.js';
 import { $, champ, el, formulaire } from '../dom.js';
 
@@ -72,7 +73,7 @@ export async function dessiner({ etat, demarrer }) {
   const [profil, administration] = await Promise.all([lire('/profil'), compte.role === 'admin' && Promise.all([carteComptes(compte), carteProgramme(), etatCopie(), etatMiseAJour()])]);
   return el('div', { class: 'profil' },
     el('div', {}, carteStyle(profil), carteRevisions(profil)),
-    el('div', {}, carteAnnales(profil), carteCompte(compte, demarrer), carteDonnees(demarrer)),
+    el('div', {}, carteAnnales(profil), carteCompte(compte, demarrer), carteInstallation(), carteDonnees(demarrer)),
     administration && administration.slice(0, 2).map(carte => el('div', {}, carte)),
     administration && administration.slice(2),
     el('p', { class: 'doux' }, `Tourniquet ${version}, logiciel libre sous licence AGPL. `,

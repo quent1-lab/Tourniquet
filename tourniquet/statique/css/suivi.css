@@ -292,7 +292,7 @@ dialog::backdrop{background:var(--voile)}
   .cherche{flex-basis:100%}
   .puce{padding:0 6px;font-size:14px;flex:1 0 auto}
   .puce b{margin-left:4px}
-  .mini{display:flex;position:fixed;inset:0 0 auto;z-index:25;background:var(--ton);color:var(--sur);padding:9px 14px;gap:12px;align-items:center;font-weight:700;translate:0 -100%;visibility:hidden;transition:translate .2s,visibility .2s}
+  .mini{display:flex;position:fixed;inset:0 0 auto;z-index:25;background:var(--ton);color:var(--sur);padding:calc(9px + env(safe-area-inset-top)) 14px 9px;gap:12px;align-items:center;font-weight:700;translate:0 -100%;visibility:hidden;transition:translate .2s,visibility .2s}
   .mini.vu{translate:0 0;visibility:visible}
   .mini .reperes{flex:1;height:20px;margin:0;gap:1px}
   .mini .reperes i{border-radius:1px}

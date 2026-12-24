@@ -43,7 +43,7 @@ main:focus{outline:none}
   .vue{flex:1;min-height:0;width:100%;padding-bottom:0;overflow-y:auto}
 }
 @media(max-width:999px){
-  .haut{padding:14px 16px 6px;min-height:0}
+  .haut{padding:calc(14px + env(safe-area-inset-top)) 16px 6px;min-height:0}
   .nav{position:fixed;inset:auto 0 0;z-index:30;background:var(--surface);padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:0}
   .nav a:last-child{margin-left:0}
   .nav span{max-width:100%;line-height:1.1}

@@ -53,6 +53,10 @@ Depuis la page Profil, chacun choisit son nombre de tours, les étapes et les an
 
 La même page donne toutes ses données dans un classeur Excel, et permet de supprimer son compte.
 
+## Sur téléphone
+
+Le site s'installe depuis le navigateur, avec son icône et sans barre d'adresse. Sur iPhone : Partager, puis « Sur l'écran d'accueil ». Sur Android : menu du navigateur, puis « Installer » ; il faut pour cela que le site soit servi en HTTPS. Rien n'est gardé sur le téléphone, une connexion reste donc nécessaire.
+
 ## Réglages du serveur
 
 | Variable | Rôle | Défaut |
