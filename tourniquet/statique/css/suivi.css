@@ -62,7 +62,7 @@
 .un button{width:40px;height:44px;display:grid;place-items:center}
 .un svg{width:14px}
 
-/* bloc-notes sur fond blanc, messages bleu clair ; le jaune est réservé aux remarques des items */
+/* bloc-notes sur fond blanc, messages lilas clair ; le jaune est réservé aux remarques des items */
 .cal{display:grid;gap:14px}
 .notes{background:var(--surface);border-radius:28px;padding:22px}
 .notes h2{margin:0}
