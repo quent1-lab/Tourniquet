@@ -4,6 +4,7 @@ from pydantic import BaseModel, Field
 from tourniquet.base import ecriture, lecture
 from tourniquet.comptes import service as comptes
 from tourniquet.profil import export, service
+from tourniquet.suivi import service as suivi
 from tourniquet.web.contexte import Connecte, Ctx
 
 routes = APIRouter(prefix="/profil")
@@ -31,7 +32,7 @@ class Suppression(BaseModel):
 @routes.get("")
 def profil(acteur: Connecte, ctx: Ctx):
     with lecture(ctx.moteur) as c:
-        return service.lire(c, acteur)
+        return service.lire(c, acteur) | {"lot": suivi.dernier_lot(c, acteur)}
 
 
 @routes.put("/style", status_code=204)
@@ -44,6 +45,12 @@ def style(corps: Style, acteur: Connecte, ctx: Ctx):
 def reglages(corps: Reglages, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.regler(c, acteur, **corps.model_dump(exclude_unset=True))
+
+
+@routes.post("/depart", status_code=204)
+def commencer(acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.commencer(c, acteur)
 
 
 @routes.get("/export")

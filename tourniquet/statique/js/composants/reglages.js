@@ -1,7 +1,10 @@
 // Cartes de réglages de la page Profil. Chaque geste s'enregistre aussitôt ; un refus du serveur redessine la page.
-import { choisirStyle, regler } from '../actions.js';
+import { choisirStyle, defaire, regler } from '../actions.js';
 import { el, icone } from '../dom.js';
+import { preparer } from '../pages/depart.js';
 import { appliquerStyle, styleCourant } from '../styles.js';
+import { pluriel, quand } from '../suivi.js';
+import { barre } from './barre.js';
 
 const MODULES_APERCU = [300, 149, 205]; // teintes montrées dans l'aperçu d'un style
 const revenir = () => {}; // la page redessinée relit le serveur
@@ -60,6 +63,23 @@ function choix(profil, cle, identifiant) {
   return el('span', { class: 'choix-multiple' }, boutons);
 }
 
+function ajoutGroupe({ id, items, modules, cree_le: instant }) {
+  return el('div', { class: 'reg' },
+    el('span', {}, 'Dernier ajout groupé',
+      el('small', {}, `${pluriel(modules, 'module')}, ${pluriel(items, 'item')}, ${quand(instant).toLowerCase()}`)),
+    el('button', { type: 'button', class: 'second', async onclick(e) {
+      e.target.disabled = true;
+      let texte = 'Ajout groupé annulé';
+      try {
+        await defaire(id);
+      } catch (erreur) {
+        texte = `Pas annulé. ${erreur.message}`;
+      }
+      dispatchEvent(new Event('redessiner'));
+      barre(texte);
+    } }, 'Annuler cet ajout'));
+}
+
 export function carteRevisions(profil) {
   return carte('Révisions', 'Ne change que ton affichage. Rien n’est effacé : ce que tu masques revient si tu changes d’avis.',
     nombre(profil, 'passages', 'Nombre de tours'),
@@ -67,7 +87,12 @@ export function carteRevisions(profil) {
     rangee('À l’ouverture', el('select', { 'aria-label': 'Module montré à l’ouverture',
       onchange: e => regler({ semestre: e.target.value || null }, revenir) },
     el('option', { value: '' }, 'Dernier module travaillé'),
-    profil.semestres.map(s => el('option', { value: s.id, selected: s.id === profil.semestre }, s.nom)))));
+    profil.semestres.map(s => el('option', { value: s.id, selected: s.id === profil.semestre }, s.nom)))),
+    rangee('Tours déjà faits avant le site', el('button', { type: 'button', class: 'second', onclick() {
+      preparer();
+      location.hash = 'depart';
+    } }, 'Indiquer')),
+    profil.lot && ajoutGroupe(profil.lot));
 }
 
 export const carteAnnales = profil => carte('Annales', 'Les années à travailler, pour toi.',

@@ -22,6 +22,17 @@ export function regler(valeurs, revenir) {
 }
 export const choisirStyle = (style, revenir) => enregistrer(() => remplacer('/profil/style', { style }), revenir);
 
+/** Change plusieurs items d'un coup, à son tour dans la file. L'écran attend la réponse, puis tout se relit. */
+function enLot(appel) {
+  const fait = file.then(appel);
+  file = fait.catch(() => {}); // l'erreur revient à l'appelant
+  return fait.then(rendu => { oublier(); return rendu; });
+}
+/** Rend l'identifiant de l'ajout, ou rien si ces tours y étaient déjà. */
+export const completer = cibles => enLot(async () => (await envoyer('/suivi/lots', { cibles })).id);
+export const defaire = ident => enLot(() => supprimer(`/suivi/lots/${ident}`));
+export const commencer = () => envoyer('/profil/depart');
+
 const chemin = i => `/suivi/items/${i.id}`;
 
 export function valider(i, etape) {

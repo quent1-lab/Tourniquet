@@ -35,6 +35,16 @@ class NoteAnnale(BaseModel):
     note: float = Field(allow_inf_nan=False)
 
 
+class Cible(BaseModel):
+    items: list[str] = Field(max_length=2000)
+    etapes: dict[str, int] = Field(max_length=50)
+    niveau: str | None = Field(None, max_length=30)
+
+
+class Lot(BaseModel):
+    cibles: list[Cible] = Field(max_length=200)
+
+
 @routes.get("")
 def suivi(acteur: Connecte, ctx: Ctx):
     with lecture(ctx.moteur) as c:
@@ -71,6 +81,18 @@ def evaluer(ligne: str, corps: Niveau, acteur: Connecte, ctx: Ctx):
 def remarquer(ligne: str, corps: Texte, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.remarquer(c, acteur, ligne, corps.texte)
+
+
+@routes.post("/lots", status_code=201)
+def completer(corps: Lot, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        return {"id": service.completer(c, acteur, corps.model_dump()["cibles"])}
+
+
+@routes.delete("/lots/{ident}", status_code=204)
+def defaire(ident: int, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.defaire(c, acteur, ident)
 
 
 @routes.post("/annales", status_code=201)

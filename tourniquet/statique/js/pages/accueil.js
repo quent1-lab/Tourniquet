@@ -1,7 +1,7 @@
 import { blocNotes } from '../composants/blocnotes.js';
 import { blocModule, couleur, reperes } from '../composants/module.js';
 import { el } from '../dom.js';
-import { avancement, commence, moduleCourant, pluriel, pourcent, R, semestres, sessionsFaites, sessionsPrevues, solide } from '../suivi.js';
+import { avancement, commence, moduleCourant, pluriel, pourcent, R, semestres, sessionsFaites, sessionsPrevues, solide, toursFaits } from '../suivi.js';
 import { preparer } from './semestre.js';
 
 export const titre = 'Accueil';
@@ -22,8 +22,9 @@ function carte(m) {
   const x = avancement(m);
   const compter = cle => m.items.filter(i => i.niveau === cle).length;
   const acquis = compter(solide().cle);
-  return el('button', { ...attributs, class: 'mod pm', ...couleur(m, { '--tf': `var(--t${Math.min(x.tour, 4)}f)` }) },
-    el('span', {}, el('strong', {}, m.nom), el('small', {}, x.fini ? 'Terminé' : `Tour ${x.tour}, ${x.faits}/${x.nombre}`)),
+  return el('button', { ...attributs, class: 'mod pm', ...couleur(m, { '--tf': `var(--t${Math.min(x.tour, 4)}f)`, // les tours bouclés restent en fond
+    ...(x.tour > 1 && { '--tp': `var(--t${Math.min(x.tour - 1, 3)}f)` }) }) },
+    el('span', {}, el('strong', {}, m.nom), el('small', {}, x.fini ? 'Terminé' : x.boucles && !x.faits ? toursFaits(x.boucles) : `Tour ${x.tour}, ${x.faits}/${x.nombre}`)),
     reperes(m),
     el('span', { class: 'pcts' }, R.etapes.map(e => el('span', {}, el('b', {}, `${pourcent(m, e.cle)} %`), e.nom)),
       el('span', { class: 'ann' }, el('b', {}, `${faites}/${sessionsPrevues()}`), 'Annales')),

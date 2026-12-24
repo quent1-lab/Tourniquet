@@ -33,7 +33,7 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
             etapes[ligne_id][cles[etape_id]].append(fait_le)
     dernier = c.scalar(
         sa.select(r.ligne_id)
-        .where(r.utilisateur_id == moi, r.etape_id.in_(cles))
+        .where(r.utilisateur_id == moi, r.etape_id.in_(cles), r.lot_id.is_(None))
         .order_by(r.cree_le.desc())
         .limit(1)
     )
@@ -178,6 +178,142 @@ def evaluer(c, acteur: Acteur, ligne_id: str, niveau: str | None) -> None:
                 le=t.maintenant(),
             )
         )
+
+
+# --- Ajouts groupés : ce qui était fait avant le site, ou plusieurs items d'un coup ---
+
+
+def completer(c, acteur: Acteur, cibles: list[dict]) -> int | None:
+    """Amène des items au nombre de tours voulu, sans date et sans jamais rien retirer.
+
+    Une cible : `items`, `etapes` (tours voulus par clé d'étape) et `niveau`, facultatif.
+    Rend l'identifiant du lot, ou rien si tout y était déjà.
+    """
+    acteur.exiger(ECRIRE)
+    moi, programme = acteur.utilisateur_id, acteur.programme_id
+    r, m, li = t.realisation.c, t.maitrise.c, t.ligne.c
+    maximum = profil.reglages(c, acteur)["passages"]
+    lignes = set(c.scalars(sa.select(li.id).where(li.programme_id == programme, li.archive_le.is_(None))))
+    etapes = dict(
+        c.execute(sa.select(t.etape.c.cle, t.etape.c.id).where(t.etape.c.programme_id == programme)).all()
+    )
+    niveaux = dict(
+        c.execute(sa.select(t.niveau.c.cle, t.niveau.c.id).where(t.niveau.c.programme_id == programme)).all()
+    )
+    faits = {
+        (x.ligne_id, x.etape_id): x.tours
+        for x in c.execute(
+            sa.select(r.ligne_id, r.etape_id, sa.func.max(r.passage).label("tours"))
+            .where(r.utilisateur_id == moi)
+            .group_by(r.ligne_id, r.etape_id)
+        )
+    }
+    actuels = dict(
+        c.execute(sa.select(m.ligne_id, m.niveau_id).where(m.utilisateur_id == moi).order_by(m.id)).all()
+    )
+    commun = {"utilisateur_id": moi}
+    maintenant = t.maintenant()
+    tours, evaluations = [], []
+    for cible in cibles:
+        if not set(cible["items"]) <= lignes:
+            raise Introuvable("Un de ces items n'est pas dans ton programme.")
+        if not set(cible["etapes"]) <= set(etapes):
+            raise Introuvable("Cette étape n'existe pas.")
+        if any(not 0 <= n <= maximum for n in cible["etapes"].values()):
+            raise Invalide(f"Le nombre de tours doit être compris entre 0 et {maximum}.")
+        niveau = cible.get("niveau")
+        if niveau is not None and niveau not in niveaux:
+            raise Introuvable("Ce niveau n'existe pas.")
+        for item in cible["items"]:
+            for cle, voulus in cible["etapes"].items():
+                deja = faits.get((item, etapes[cle]), 0)
+                for passage in range(deja + 1, voulus + 1):
+                    tours.append(
+                        commun
+                        | {
+                            "ligne_id": item,
+                            "etape_id": etapes[cle],
+                            "passage": passage,
+                            "cree_le": maintenant,
+                        }
+                    )
+                faits[item, etapes[cle]] = max(deja, voulus)
+            if niveau is not None and actuels.get(item) != niveaux[niveau]:
+                evaluations.append(
+                    commun | {"ligne_id": item, "niveau_id": niveaux[niveau], "le": maintenant}
+                )
+                actuels[item] = niveaux[niveau]
+    if not tours and not evaluations:
+        return None
+    ident = c.execute(t.lot.insert().values(cree_le=maintenant, **commun).returning(t.lot.c.id)).scalar_one()
+    for table, valeurs in ((t.realisation, tours), (t.maitrise, evaluations)):
+        if valeurs:
+            c.execute(table.insert(), [v | {"lot_id": ident} for v in valeurs])
+    return ident
+
+
+def defaire(c, acteur: Acteur, ident: int) -> None:
+    """Retire un ajout groupé. Les tours validés un par un depuis restent, et prennent la place libérée."""
+    acteur.exiger(ECRIRE)
+    moi, r, m = acteur.utilisateur_id, t.realisation.c, t.maitrise.c
+    if not c.scalar(sa.select(t.lot.c.id).where(t.lot.c.id == ident, t.lot.c.utilisateur_id == moi)):
+        return  # déjà défait
+    touches = set(
+        c.execute(
+            sa.select(r.ligne_id, r.etape_id).where(r.utilisateur_id == moi, r.lot_id == ident).distinct()
+        ).tuples()
+    )
+    c.execute(t.realisation.delete().where(r.utilisateur_id == moi, r.lot_id == ident))
+    c.execute(t.maitrise.delete().where(m.utilisateur_id == moi, m.lot_id == ident))
+    c.execute(t.lot.delete().where(t.lot.c.id == ident))
+    rang: dict = defaultdict(int)
+    for x in c.execute(
+        sa.select(r.ligne_id, r.etape_id, r.passage)
+        .where(r.utilisateur_id == moi)
+        .order_by(r.ligne_id, r.etape_id, r.passage)
+    ).all():
+        cle = (x.ligne_id, x.etape_id)
+        rang[cle] += 1
+        if cle in touches and x.passage != rang[cle]:
+            c.execute(
+                t.realisation.update()
+                .where(
+                    r.utilisateur_id == moi,
+                    r.ligne_id == x.ligne_id,
+                    r.etape_id == x.etape_id,
+                    r.passage == x.passage,
+                )
+                .values(passage=rang[cle])
+            )
+
+
+def dernier_lot(c, acteur: Acteur) -> dict | None:
+    """Le dernier ajout groupé dont il reste quelque chose."""
+    acteur.exiger(LIRE)
+    moi = acteur.utilisateur_id
+    li = t.ligne.c
+    restes = sa.union(
+        *(
+            sa.select(x.c.lot_id, x.c.ligne_id).where(x.c.utilisateur_id == moi, x.c.lot_id.is_not(None))
+            for x in (t.realisation, t.maitrise)
+        )
+    ).subquery()
+    r = c.execute(
+        sa.select(
+            t.lot.c.id,
+            t.lot.c.cree_le,
+            sa.func.count(li.id).label("items"),
+            sa.func.count(sa.distinct(li.module_id)).label("modules"),
+        )
+        .join(restes, restes.c.lot_id == t.lot.c.id)
+        .join(t.ligne, li.id == restes.c.ligne_id)
+        .where(t.lot.c.utilisateur_id == moi, li.programme_id == acteur.programme_id)
+        .group_by(t.lot.c.id, t.lot.c.cree_le)
+        .order_by(t.lot.c.id.desc())
+        .limit(1)
+    ).mappings()
+    trouve = r.first()
+    return dict(trouve) if trouve else None
 
 
 def _texte(texte: str, maximum: int) -> str:

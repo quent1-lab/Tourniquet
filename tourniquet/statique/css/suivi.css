@@ -193,7 +193,7 @@ dialog::backdrop{background:var(--voile)}
 .mod strong{font:700 19px/1.1 Gabarito;display:block}
 .mod small{font-size:14px;color:var(--doux);display:block}
 .mod .reperes{margin:0;height:26px;gap:1.5px;--sur:var(--encre)}
-.mod .reperes i{border-radius:2px;background:var(--creux)}
+.mod .reperes i{border-radius:2px;background:var(--tp,var(--creux))}
 .mod .reperes i::after{background:var(--tf)}
 .pcts{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
 .pcts span{font-size:14px;color:var(--doux)}

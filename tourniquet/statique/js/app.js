@@ -5,6 +5,7 @@ import { detailOuvert } from './composants/detail.js';
 import { $, el, icone } from './dom.js';
 import * as accueil from './pages/accueil.js';
 import * as connexion from './pages/connexion.js';
+import * as depart from './pages/depart.js';
 import * as items from './pages/items.js';
 import * as lien from './pages/lien.js';
 import * as profil from './pages/profil.js';
@@ -21,6 +22,7 @@ let etat = null;
 let passage = 0;
 
 const demandee = () => (PAGES[location.hash.slice(1)] ? location.hash.slice(1) : 'accueil');
+const rempli = () => suivi.modules.some(m => m.items.length);
 const erreurVue = erreur => el('p', { class: 'message erreur', role: 'alert' }, erreur.message);
 
 function menu(courante) {
@@ -32,13 +34,16 @@ function menu(courante) {
     icone(cle), el('span', {}, cle === 'profil' ? prenom : p.titre))));
 }
 
+async function lireSuivi() {
+  if (suivi.R) return;
+  await enAttente();
+  await suivi.charger();
+}
+
 async function contenu(page) {
   try {
-    if (page.suivi && !suivi.R) {
-      await enAttente();
-      await suivi.charger();
-    }
-    if (page.suivi && !suivi.modules.some(m => m.items.length)) {
+    if (page.suivi) await lireSuivi();
+    if (page.suivi && !rempli()) {
       return el('div', { class: 'entree carte' }, el('h1', {}, 'Programme vide'),
         el('p', { class: 'doux' }, 'Il se remplit depuis le profil d’un compte d’administration.'));
     }
@@ -61,7 +66,18 @@ async function afficher(page, nom = '', { garder = false } = {}) {
   if (!garder) { vue.style.animation = 'none'; void vue.offsetWidth; vue.style.animation = ''; }
 }
 
-const montrer = options => afficher(PAGES[demandee()], demandee(), options);
+/** « Tu en es où ? » passe avant tout à la première connexion, sans menu ; jamais si le programme est vide. */
+async function montrer(options) {
+  const voulu = location.hash === '#depart';
+  if (voulu || !etat.compte.depart) {
+    try {
+      await lireSuivi();
+      if (rempli()) return afficher(depart, '', options);
+    } catch { /* la page demandée dira l'erreur */ }
+  }
+  const nom = voulu ? 'profil' : demandee();
+  return afficher(PAGES[nom], nom, options);
+}
 
 export async function demarrer() {
   // Le jeton d'un lien reçu quitte aussitôt la barre d'adresse et l'historique.
@@ -87,13 +103,13 @@ addEventListener('hashchange', () => {
   if (location.hash.startsWith('#lien=') || !etat?.compte) demarrer();
   else { fermerBarre(); montrer(); }
 });
-addEventListener('redessiner', () => { if (etat?.compte) montrer({ garder: true }); });
+addEventListener('redessiner', e => { if (etat?.compte) montrer(e.detail ?? { garder: true }); });
 matchMedia('(min-width:1000px)').addEventListener('change', () => { if (etat?.compte) montrer(); });
 
 document.addEventListener('visibilitychange', async () => {
   if (document.hidden || !etat?.compte || !suivi.R || Date.now() - suivi.memoire.lu < RELIRE) return;
   await enAttente();
-  const occupe = () => detailOuvert() || document.activeElement?.matches('input,textarea,select');
+  const occupe = () => detailOuvert() || $('.choisir') || document.activeElement?.matches('input,textarea,select');
   if (occupe()) return;
   try {
     if (await suivi.charger()) montrer({ garder: true });

@@ -82,16 +82,21 @@ export function avancement(m) {
   const tour = Math.min(boucles + 1, R.passages);
   const reste = m.items.filter(i => tours(i) < tour);
   return {
-    tour, reste, fini: boucles >= R.passages, nombre: m.items.length, faits: m.items.length - reste.length,
+    tour, reste, boucles, fini: boucles >= R.passages, nombre: m.items.length, faits: m.items.length - reste.length,
     part: i => R.etapes.filter(e => fois(i, e.cle) >= tour).length / R.etapes.length,
   };
 }
+
+export const toursFaits = n => `${pluriel(n, 'tour')} ${n > 1 ? 'faits' : 'fait'}`;
 
 /** Ce qu'on met en avant change avec l'avancement : le fait au début, le reste à la fin. */
 export function phrase(m) {
   const x = avancement(m);
   if (x.fini) return ['Module terminé', `Les ${R.passages} tours sont faits sur les ${x.nombre} items.`];
   if (!commence(m)) return ['Tout neuf', `${pluriel(x.nombre, 'item')} à découvrir. Le premier suffit pour lancer le tour 1.`];
+  if (x.boucles && !x.faits && !m.items.some(x.part)) {
+    return [toursFaits(x.boucles), `Le tour ${x.tour} commence au prochain item.`];
+  }
   if (x.faits * 2 < x.nombre) {
     return x.faits
       ? [`${pluriel(x.faits, 'item')} ${x.faits > 1 ? 'bouclés' : 'bouclé'}`, `sur les ${x.nombre} du module, tour ${x.tour} en cours.`]
@@ -121,11 +126,12 @@ export function etapesDuJour() {
   return n;
 }
 
-/** Le module à montrer d'abord : celui du dernier item travaillé, ou le premier à finir du semestre choisi. */
+/** Le module à montrer d'abord : celui du dernier item travaillé, sinon le premier dont aucun tour n'est bouclé ;
+    ou le premier à finir du semestre choisi. */
 export function moduleCourant() {
   const dernier = memoire.dernier?.module;
   const choisis = semestres.find(s => s.id === R.semestre)?.modules.filter(m => m.items.length) ?? [];
-  if (!choisis.length) return dernier ?? modules[0];
+  if (!choisis.length) return dernier ?? modules.find(m => m.items.length && !avancement(m).boucles) ?? modules[0];
   return choisis.includes(dernier) ? dernier : choisis.find(m => !avancement(m).fini) ?? choisis[0];
 }
 

@@ -33,6 +33,8 @@ L'identifiant de chaque item (`id`) doit rester le même d'une version du fichie
 
 Depuis la page Profil, chacun choisit son nombre de tours, les étapes et les années d'annales qu'il suit, le semestre montré à l'ouverture et l'un des cinq styles de couleur, dont un sombre. Masquer une étape ou un tour n'efface rien. La base n'enregistre que les écarts aux valeurs du programme : si celui-ci change, les autres réglages suivent.
 
+À la première connexion, une page demande où l'on en est : quelqu'un qui arrive en cours de cursus indique ses tours déjà faits par semestre, par module ou par étape, au lieu de cocher chaque item. La même chose se fait ensuite sur plusieurs items choisis dans la liste d'un module. Ces tours s'ajoutent sans date, n'en retirent jamais aucun, et le dernier ajout s'annule d'un bloc depuis le profil.
+
 La même page donne toutes ses données dans un classeur Excel, et permet de supprimer son compte.
 
 ## Réglages du serveur

@@ -138,7 +138,7 @@ def lire_session(c, jeton: str | None) -> tuple[Acteur, dict]:
         raise NonConnecte("Connecte-toi pour continuer.")
     u, s = t.utilisateur.c, t.session.c
     r = c.execute(
-        sa.select(u.id, u.email, u.nom, u.role, u.programme_id, u.style)
+        sa.select(u.id, u.email, u.nom, u.role, u.programme_id, u.style, u.depart_le)
         .join(t.session, s.utilisateur_id == u.id)
         .where(s.empreinte == secrets.empreinte(jeton), s.expire_le > t.maintenant(), u.actif)
     ).first()
@@ -149,6 +149,7 @@ def lire_session(c, jeton: str | None) -> tuple[Acteur, dict]:
         "email": r.email,
         "role": r.role,
         "style": r.style,
+        "depart": r.depart_le is not None,
     }
 
 

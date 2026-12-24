@@ -186,6 +186,7 @@ utilisateur = sa.Table(
     sa.Column("actif", sa.Boolean(create_constraint=False), nullable=False),
     sa.Column("cree_le", Instant, nullable=False),
     sa.Column("style", sa.String(20)),  # vide : celui du site
+    sa.Column("depart_le", Instant),  # vide : « Tu en es où ? » attend encore une réponse
     sa.CheckConstraint("role IN ('admin', 'membre')", name="role"),
 )
 
@@ -237,6 +238,21 @@ def _a_utilisateur(**options) -> sa.Column:
     return sa.Column("utilisateur_id", sa.ForeignKey("utilisateur.id", ondelete="CASCADE"), **options)
 
 
+# Tours et niveaux saisis en une fois ; sert à les annuler ensemble.
+lot = sa.Table(
+    "lot",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False, index=True),
+    sa.Column("cree_le", Instant, nullable=False),
+    sqlite_autoincrement=True,
+)
+
+
+def _au_lot() -> sa.Column:
+    return sa.Column("lot_id", sa.ForeignKey("lot.id", ondelete="SET NULL"), index=True)
+
+
 realisation = sa.Table(
     "realisation",
     metadata,
@@ -246,6 +262,7 @@ realisation = sa.Table(
     sa.Column("passage", sa.Integer, primary_key=True),
     sa.Column("fait_le", sa.Date),  # jour de l'étudiant ; vide si inconnu
     sa.Column("cree_le", Instant, nullable=False),
+    _au_lot(),
     sa.CheckConstraint("passage > 0", name="passage"),
 )
 
@@ -258,6 +275,7 @@ maitrise = sa.Table(
     sa.Column("ligne_id", sa.ForeignKey("ligne.id", ondelete="RESTRICT"), nullable=False),
     sa.Column("niveau_id", sa.ForeignKey("niveau.id", ondelete="RESTRICT")),  # vide : plus évalué
     sa.Column("le", Instant, nullable=False),
+    _au_lot(),
     sa.Index(None, "utilisateur_id", "ligne_id"),
     sqlite_autoincrement=True,
 )

@@ -22,6 +22,7 @@
 .teintes .mes{grid-column:span 2;height:18px;background:var(--message)}
 .teintes .bla{height:18px;background:var(--surface)}
 .reg{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 0;font-weight:600}
+.reg small{display:block;font-weight:400;font-size:14px;color:var(--doux)}
 .aide+.reg{margin-top:6px}
 .reg+.reg{border-top:1.5px solid var(--creux)}
 .reg:last-child{padding-bottom:0}

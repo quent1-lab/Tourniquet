@@ -92,6 +92,17 @@ def choisir_style(c: sa.Connection, acteur: Acteur, style: str) -> None:
     c.execute(t.utilisateur.update().where(t.utilisateur.c.id == acteur.utilisateur_id).values(style=style))
 
 
+def commencer(c: sa.Connection, acteur: Acteur) -> None:
+    """« Tu en es où ? » a eu sa réponse, même vide : l'écran ne s'impose plus."""
+    acteur.exiger(ECRIRE)
+    u = t.utilisateur.c
+    c.execute(
+        t.utilisateur.update()
+        .where(u.id == acteur.utilisateur_id, u.depart_le.is_(None))
+        .values(depart_le=t.maintenant())
+    )
+
+
 def regler(c: sa.Connection, acteur: Acteur, **valeurs) -> None:
     """Change un ou plusieurs réglages : passages, sessions, semestre, etapes, annees."""
     acteur.exiger(ECRIRE)

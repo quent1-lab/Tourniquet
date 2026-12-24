@@ -3,8 +3,9 @@ import { annales } from '../composants/annales.js';
 import { barre } from '../composants/barre.js';
 import { ouvrirDetail } from '../composants/detail.js';
 import { ligneItem, peindre } from '../composants/item.js';
+import { selection } from '../composants/lot.js';
 import { bandeau, blocModule, couleur, majModule, ton } from '../composants/module.js';
-import { $, el, remplir } from '../dom.js';
+import { $, el, large, remplir } from '../dom.js';
 import { avancement, correspond, court, fois, fragile, moduleCourant, modules, R, semestres, total, tours } from '../suivi.js';
 
 export const titre = 'Semestre';
@@ -41,13 +42,14 @@ export function dessiner() {
         $(`[data-f=${cle}]`, puces).focus();
       } }, nom, el('b', {}, m.items.filter(garde).length))));
   }
+  const visibles = () => m.items.filter(i => filtres()[choix.filtre][1](i) && correspond(i, choix.recherche));
   function majListe() {
-    const garde = filtres()[choix.filtre][1];
-    const vus = m.items.filter(i => garde(i) && correspond(i, choix.recherche));
+    const vus = visibles();
     remplir(liste, vus.length ? vus.map(i => ligneItem(i, gestes))
       : el('p', { class: 'rien' }, choix.recherche ? 'Aucun item ne correspond à cette recherche.'
         : choix.filtre === 'neuf' ? 'Tu as ouvert tous les items de ce module.' : 'Rien ici pour le moment.'));
     majPuces();
+    lot.peindre();
     liste.scrollTop = 0;
   }
   function apres(i, tourAvant) {
@@ -117,7 +119,9 @@ export function dessiner() {
 
   const champ = el('input', { class: 'cherche', type: 'search', placeholder: 'Numéro, mot, collège', 'aria-label': 'Rechercher un item',
     value: choix.recherche, oninput(e) { choix.recherche = e.target.value; majListe(); } });
-  const outils = el('div', { class: 'outils' }, champ, puces);
+  const lot = selection({ items: m.items, liste, vus: visibles,
+    debut: () => large() || outils.scrollIntoView({ block: 'start', behavior: 'smooth' }) });
+  const outils = el('div', { class: 'outils' }, champ, lot.bouton, puces);
   const mini = bandeau(m);
   const bloc = blocModule(m, agir);
   majListe();
@@ -139,7 +143,7 @@ export function dessiner() {
           el('div', { class: 'onglets' }, m.semestre.modules.map(x => el('button', { type: 'button', class: 'pm', ...couleur(x),
             'aria-pressed': String(x === m), 'aria-label': x.nom, onclick: () => aller(x) }, court(x))))),
         bloc, annales(m)),
-      el('div', { class: 'colonne' }, outils, liste)));
+      el('div', { class: 'colonne' }, outils, liste)), lot.panneau);
 }
 
 function balayer(ligne, tour) {
