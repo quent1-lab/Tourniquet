@@ -1,4 +1,6 @@
 import sqlite3
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -232,3 +234,24 @@ def test_tri_des_copies(tmp_path):
     jours = [n[:8] for n in noms if n < "20260629T12"]
     assert len(jours) == len(set(jours)) == 29  # puis une par jour
     assert (tmp_path / "20200101T000000000000Z-manuelle.db").exists()
+
+
+@propre_a_sqlite
+def test_les_ecritures_font_la_queue(moteur):
+    """Sans la patience de SQLite, seule la file du processus évite « database is locked »."""
+
+    @sa.event.listens_for(moteur, "connect")
+    def _sans_patience(brute, _):
+        brute.execute("PRAGMA busy_timeout = 0")
+
+    moteur.dispose()
+
+    def ecrire(i):
+        with base.ecriture(moteur) as c:
+            c.execute(t.faculte.insert().values(id=f"f{i}", nom=f"Faculté {i}"))
+            time.sleep(0.02)
+
+    with ThreadPoolExecutor(8) as fils:
+        list(fils.map(ecrire, range(8)))
+    with base.lecture(moteur) as c:
+        assert c.execute(sa.select(sa.func.count()).select_from(t.faculte)).scalar() == 8

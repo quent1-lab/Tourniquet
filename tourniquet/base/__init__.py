@@ -1,5 +1,7 @@
 """Accès à la base : moteur, transactions, migrations."""
 
+import threading
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import sqlalchemy as sa
@@ -9,6 +11,9 @@ from alembic.migration import MigrationContext
 from alembic.script import ScriptDirectory
 
 VERROU = 7468  # numéro arbitraire, propre à Tourniquet
+# SQLite fait patienter les écritures par essais espacés, sans ordre : sous la charge, certaines attendent
+# jusqu'à l'échec. Dans ce processus, elles se suivent donc derrière un verrou.
+_TOUR = threading.Lock()
 MIGRATIONS = Path(__file__).parent / "migrations"
 
 
@@ -48,9 +53,12 @@ def lecture(moteur: sa.Engine):
     return moteur.begin()
 
 
+@contextmanager
 def ecriture(moteur: sa.Engine):
-    """Transaction d'écriture : tout ou rien."""
-    return moteur.execution_options(ecriture=True).begin()
+    """Transaction d'écriture : tout ou rien, une seule à la fois."""
+    with _TOUR if moteur.dialect.name == "sqlite" else nullcontext():
+        with moteur.execution_options(ecriture=True).begin() as connexion:
+            yield connexion
 
 
 def _alembic(connexion: sa.Connection | None = None) -> ConfigAlembic:
