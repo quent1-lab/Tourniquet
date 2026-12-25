@@ -1,4 +1,5 @@
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -87,3 +88,13 @@ def test_un_identifiant_impossible_n_est_pas_une_panne(client, ident):
         assert client.delete(f"/api/v1/{chemin}/{ident}").status_code < 500
     r = client.put(f"/api/v1/suivi/notes/{ident}", json={"texte": "x"})
     assert r.status_code < 500
+
+
+def test_le_script_des_fichiers_gardes_n_est_calcule_qu_une_fois(client, monkeypatch):
+    lectures = []
+    vrai = Path.read_bytes
+    monkeypatch.setattr(Path, "read_bytes", lambda f: lectures.append(f) or vrai(f))
+    premier = client.get("/sw.js").text
+    deja = len(lectures)
+    assert client.get("/sw.js").text == premier
+    assert len(lectures) == deja

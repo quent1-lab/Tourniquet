@@ -4,6 +4,7 @@ import hashlib
 import json
 import mimetypes
 from contextlib import asynccontextmanager
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, Request
@@ -39,8 +40,15 @@ STATUTS = {
 
 
 def _sw() -> str:
-    """Le script qui garde le site sur l'appareil, avec la liste des fichiers et leur empreinte commune."""
+    """Refait seulement si un fichier a changé : tout relire à chaque demande coûterait cher."""
     fichiers = sorted(f for f in STATIQUE.rglob("*") if f.is_file())
+    return _script(tuple((f, f.stat().st_size, f.stat().st_mtime_ns) for f in fichiers))
+
+
+@lru_cache(maxsize=1)
+def _script(etat: tuple) -> str:
+    """Le script qui garde le site sur l'appareil, avec la liste des fichiers et leur empreinte commune."""
+    fichiers = [f for f, _, _ in etat]
     empreinte = hashlib.sha256()
     for f in fichiers:
         empreinte.update(f"{f.name}:{f.stat().st_size}:".encode() + f.read_bytes())
