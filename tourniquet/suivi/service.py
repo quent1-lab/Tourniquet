@@ -17,7 +17,7 @@ REMARQUE_MAX, NOTE_MAX = 2000, 5000
 REPENTIR = timedelta(days=1)  # une note retirée reste récupérable ce temps-là
 # Lignes par personne, bien au-delà de l'usage : un seul compte ne doit pas pouvoir remplir le disque.
 PLAFONDS = {"bloc_note": 1000, "note_annale": 2000, "partiel": 200, "periode": 200, "seance": 1000}
-BLOC_NOTES_MAX = 500_000  # caractères en tout : le bloc-notes se lit d'un seul bloc
+TEXTES_MAX = 500_000  # caractères, notes et remarques ensemble : elles se lisent d'un seul bloc
 HISTORIQUE = 50  # évaluations gardées par item, les plus récentes
 
 
@@ -209,6 +209,15 @@ def evaluer(c, acteur: Acteur, ligne_id: str, niveau: str | None) -> None:
         _alleger_historique(c, acteur, [ligne_id])
 
 
+def _effacer_lots_vides(c, acteur: Acteur) -> None:
+    moi, lot = acteur.utilisateur_id, t.lot.c
+    pleins = [
+        sa.select(x.c.lot_id).where(x.c.utilisateur_id == moi, x.c.lot_id.is_not(None))
+        for x in (t.realisation, t.maitrise)
+    ]
+    c.execute(t.lot.delete().where(lot.utilisateur_id == moi, lot.id.not_in(sa.union(*pleins))))
+
+
 def _alleger_historique(c, acteur: Acteur, lignes: list[str]) -> None:
     m = t.maitrise.c
     rang = sa.func.row_number().over(partition_by=m.ligne_id, order_by=m.id.desc()).label("rang")
@@ -292,6 +301,7 @@ def completer(c, acteur: Acteur, cibles: list[dict]) -> int | None:
             c.execute(table.insert(), [v | {"lot_id": ident} for v in valeurs])
     if evaluations:
         _alleger_historique(c, acteur, [v["ligne_id"] for v in evaluations])
+        _effacer_lots_vides(c, acteur)
     return ident
 
 
@@ -366,9 +376,22 @@ def _texte(texte: str, maximum: int) -> str:
     return texte
 
 
+def _verifier_volume(c, acteur: Acteur, texte: str, note: int | None = None, ligne: str = "") -> None:
+    """Refuse un texte de trop. `note` ou `ligne` : ce qu'il remplace, et qui ne compte donc plus."""
+    b, q = t.bloc_note.c, t.remarque.c
+    total = len(texte)
+    for colonnes, sauf in ((b, b.id != (note or 0)), (q, q.ligne_id != ligne)):
+        longueur = sa.func.coalesce(sa.func.sum(sa.func.length(colonnes.texte)), 0)
+        total += c.scalar(sa.select(longueur).where(colonnes.utilisateur_id == acteur.utilisateur_id, sauf))
+    if total > TEXTES_MAX:
+        raise Invalide("Tes notes et tes remarques prennent toute la place prévue : allège-en d'abord.")
+
+
 def remarquer(c, acteur: Acteur, ligne_id: str, texte: str) -> None:
     _ligne(c, acteur, ligne_id)
     texte = _texte(texte, REMARQUE_MAX)
+    if texte:
+        _verifier_volume(c, acteur, texte, ligne=ligne_id)
     q = t.remarque.c
     cle = sa.and_(q.utilisateur_id == acteur.utilisateur_id, q.ligne_id == ligne_id)
     c.execute(t.remarque.delete().where(cle))
@@ -456,13 +479,7 @@ def ecrire_note(c, acteur: Acteur, texte: str, ident: int | None = None) -> int:
     b, maintenant = t.bloc_note.c, t.maintenant()
     if ident is None:
         verifier_place(c, acteur, t.bloc_note)
-    autres = sa.select(sa.func.coalesce(sa.func.sum(sa.func.length(b.texte)), 0)).where(
-        b.utilisateur_id == acteur.utilisateur_id, b.id != (ident or 0)
-    )
-    if c.scalar(autres) + len(texte) > BLOC_NOTES_MAX:
-        raise Invalide(
-            "Ton bloc-notes est plein : retire d'anciennes notes, la place se libère un jour après."
-        )
+    _verifier_volume(c, acteur, texte, note=ident)
     if ident is None:
         return c.execute(
             t.bloc_note.insert()

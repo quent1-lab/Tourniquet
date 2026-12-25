@@ -50,7 +50,10 @@ def suivi(acteur: Connecte, ctx: Ctx):
     with lecture(ctx.moteur) as c:
         donnees = service.lire(c, acteur)
     # Écrit directement : des milliers de dates, que la conversion habituelle ralentit.
-    return Response(json.dumps(donnees, default=lambda d: d.isoformat()), media_type="application/json")
+    return Response(
+        json.dumps(donnees, ensure_ascii=False, default=lambda d: d.isoformat()),
+        media_type="application/json",
+    )
 
 
 @routes.post("/items/{ligne}/etapes/{etape}", status_code=204)

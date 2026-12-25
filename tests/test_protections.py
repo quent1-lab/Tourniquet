@@ -1,3 +1,4 @@
+import asyncio
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +15,7 @@ from tourniquet.comptes import secrets
 from tourniquet.erreurs import Invalide
 from tourniquet.planning import service as planning
 from tourniquet.suivi import service as suivi
-from tourniquet.web import creer_app
+from tourniquet.web import creer_app, securite
 from tourniquet.web.securite import CORPS_MAX
 
 ORIGINE = {"Origin": "http://testserver"}
@@ -154,7 +155,7 @@ def test_l_historique_de_maitrise_garde_les_dernieres_evaluations(moteur, admin,
 def test_le_bloc_notes_est_borne_en_volume(moteur, admin, programme, monkeypatch):
     """Tout le bloc-notes part en une réponse : c'est son volume qui pèse sur la mémoire, pas le nombre."""
     moi = Acteur(admin, "membre", programme)
-    monkeypatch.setattr(suivi, "BLOC_NOTES_MAX", 100, raising=False)
+    monkeypatch.setattr(suivi, "TEXTES_MAX", 100, raising=False)
     with base.ecriture(moteur) as c:
         ident = suivi.ecrire_note(c, moi, "x" * 60)
         autre = suivi.ecrire_note(c, moi, "y" * 40)
@@ -162,6 +163,15 @@ def test_le_bloc_notes_est_borne_en_volume(moteur, admin, programme, monkeypatch
         for remplace in (None, autre):
             with pytest.raises(Invalide):
                 suivi.ecrire_note(c, moi, "x" * 41, remplace)
+        # Les remarques comptent avec les notes : elles se lisent ensemble.
+        items = list(c.scalars(sa.select(t.ligne.c.id).limit(2)))
+        suivi.retirer_note(c, moi, autre)
+        c.execute(t.bloc_note.delete().where(t.bloc_note.c.id == autre))
+        suivi.remarquer(c, moi, items[0], "r" * 30)
+        suivi.remarquer(c, moi, items[0], "r" * 40)  # remplacée, comptée une fois
+        with pytest.raises(Invalide):
+            suivi.remarquer(c, moi, items[1], "r")
+        suivi.remarquer(c, moi, items[0], "")
 
 
 def test_une_erreur_de_base_ne_recopie_pas_les_textes(moteur, programme):
@@ -199,3 +209,56 @@ def test_une_panne_garde_les_protections_et_ne_dit_rien(moteur, config, admin, m
     assert r.headers["Cache-Control"] == "no-store"
     assert r.json()["code"] == "panne"
     assert "interne" not in r.text
+
+
+def test_le_suivi_s_envoie_sans_grossir_les_textes(client):
+    connecter(client)
+    texte = "\U0001f600" * 1000
+    client.post("/api/v1/suivi/notes", json={"texte": texte})
+    r = client.get("/api/v1/suivi", headers={"Accept-Encoding": "identity"})
+    assert r.json()["notes"][0]["texte"] == texte
+    assert len(r.content) < 5000  # quatre octets par émoji, et non douze
+
+
+def test_un_lot_vide_ne_reste_pas(moteur, admin, programme, monkeypatch):
+    moi = Acteur(admin, "membre", programme)
+    monkeypatch.setattr(suivi, "HISTORIQUE", 2)
+    with base.ecriture(moteur) as c:
+        item = c.scalar(sa.select(t.ligne.c.id))
+        niveaux = list(c.scalars(sa.select(t.niveau.c.cle).order_by(t.niveau.c.ordre)))[:2]
+        lots = [
+            suivi.completer(c, moi, [{"items": [item], "etapes": {}, "niveau": niveaux[n % 2]}])
+            for n in range(6)
+        ]
+        assert list(c.scalars(sa.select(t.lot.c.id).order_by(t.lot.c.id))) == lots[-2:]
+
+
+@pytest.mark.parametrize("chemin", ["/api/v1/connexion", "/api/v1/admin/programmes/x/import"])
+def test_un_envoi_abandonne_ou_trop_lent(moteur, config, admin, monkeypatch, caplog, chemin):
+    with TestClient(creer_app(config), headers=ORIGINE) as c:
+        connecter(c)
+        cookie = f"session={c.cookies['session']}".encode()
+    monkeypatch.setattr(securite, "RECEPTION_MAX", 0.05)
+    scope = {"type": "http", "method": "POST", "path": chemin, "raw_path": chemin.encode()}
+    scope |= {"query_string": b"", "client": ("test", 1), "scheme": "http", "server": ("test", 80)}
+    entetes = [(b"origin", b"http://testserver"), (b"content-type", b"application/json"), (b"cookie", cookie)]
+    scope |= {"headers": entetes, "root_path": "", "http_version": "1.1"}
+
+    def envoi(suite):
+        messages, envoyes = [{"type": "http.request", "body": b"{", "more_body": True}, suite], []
+
+        async def recevoir():
+            message = messages.pop(0) if messages else None
+            if message is None:
+                await asyncio.sleep(1)
+            return message or {"type": "http.disconnect"}
+
+        async def envoyer(message):
+            envoyes.append(message)
+
+        asyncio.run(creer_app(config)(dict(scope), recevoir, envoyer))
+        return envoyes
+
+    assert envoi(None)[0]["status"] == 408
+    envoi({"type": "http.disconnect"})
+    assert not [r for r in caplog.records if r.exc_info]
