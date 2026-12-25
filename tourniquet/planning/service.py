@@ -10,7 +10,7 @@ from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.erreurs import Introuvable, Invalide
 from tourniquet.profil import service as profil
-from tourniquet.suivi.service import LIRE, marquer, trouver_etape
+from tourniquet.suivi.service import LIRE, marquer, trouver_etape, verifier_place
 
 ECRIRE = "planning:ecrire"
 # Types de période et rythme proposé pour chacun.
@@ -118,6 +118,7 @@ def _ecrire(c, acteur: Acteur, table: sa.Table, ident: int | None, valeurs: dict
     """Ajoute une ligne à l'acteur, ou remplace une des siennes."""
     x = table.c
     if ident is None:
+        verifier_place(c, acteur, table)
         return c.execute(
             table.insert().values(utilisateur_id=acteur.utilisateur_id, **valeurs).returning(x.id)
         ).scalar_one()

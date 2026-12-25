@@ -3,10 +3,17 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import sqlalchemy as sa
 from conftest import MDP
 from fastapi.testclient import TestClient
 
+from tourniquet import base
+from tourniquet.acteur import Acteur
+from tourniquet.base import schema as t
 from tourniquet.comptes import secrets
+from tourniquet.erreurs import Invalide
+from tourniquet.planning import service as planning
+from tourniquet.suivi import service as suivi
 from tourniquet.web import creer_app
 from tourniquet.web.securite import CORPS_MAX
 
@@ -98,3 +105,47 @@ def test_le_script_des_fichiers_gardes_n_est_calcule_qu_une_fois(client, monkeyp
     deja = len(lectures)
     assert client.get("/sw.js").text == premier
     assert len(lectures) == deja
+
+
+def test_ce_qu_une_personne_peut_accumuler_est_borne(moteur, admin, programme, monkeypatch):
+    """La base est copiée tous les quarts d'heure : sans borne, un seul compte remplirait le disque."""
+    moi = Acteur(admin, "membre", programme)
+    with base.lecture(moteur) as c:
+        item, module = c.execute(sa.select(t.ligne.c.id, t.ligne.c.module_id)).first()
+        rythme = c.scalar(sa.select(t.rythme.c.cle))
+        annee = c.scalar(sa.select(t.annee.c.nom))
+    jour = t.maintenant().date()
+    ajouts = {
+        "bloc_note": lambda c: suivi.ecrire_note(c, moi, "x"),
+        "note_annale": lambda c: suivi.noter_annale(c, moi, module, annee, 1, 10),
+        "partiel": lambda c: planning.noter_partiel(c, moi, "x", jour, {module: 1}),
+        "periode": lambda c: planning.noter_periode(c, moi, "stage", jour, jour, rythme),
+        "seance": lambda c: planning.noter_seance(c, moi, "x", jour, [item]),
+    }
+    assert set(ajouts) == set(suivi.PLAFONDS)
+    for nom, ajouter in ajouts.items():
+        monkeypatch.setitem(suivi.PLAFONDS, nom, 3)
+        with base.ecriture(moteur) as c:
+            idents = [ajouter(c) for _ in range(3)]
+            suivi.marquer(
+                c, moi, getattr(t, nom), idents[0], True, portee="*"
+            )  # retirer ne libère pas la place
+        with pytest.raises(Invalide), base.ecriture(moteur) as c:
+            ajouter(c)
+
+
+def test_l_historique_de_maitrise_garde_les_dernieres_evaluations(moteur, admin, programme, monkeypatch):
+    moi = Acteur(admin, "membre", programme)
+    monkeypatch.setattr(suivi, "HISTORIQUE", 4, raising=False)
+    m = t.maitrise.c
+    with base.ecriture(moteur) as c:
+        items = list(c.scalars(sa.select(t.ligne.c.id).limit(2)))
+        niveaux = list(c.execute(sa.select(t.niveau.c.cle, t.niveau.c.id).order_by(t.niveau.c.ordre)))[:2]
+        suivi.evaluer(c, moi, items[1], niveaux[0].cle)
+        for n in range(5):
+            suivi.evaluer(c, moi, items[0], niveaux[n % 2].cle)
+        for n in range(5, 9):
+            suivi.completer(c, moi, [{"items": [items[0]], "etapes": {}, "niveau": niveaux[n % 2].cle}])
+        restes = c.execute(sa.select(m.ligne_id, m.niveau_id).order_by(m.id)).all()
+    assert [r.niveau_id for r in restes if r.ligne_id == items[0]] == [niveaux[n % 2].id for n in range(5, 9)]
+    assert sum(r.ligne_id == items[1] for r in restes) == 1

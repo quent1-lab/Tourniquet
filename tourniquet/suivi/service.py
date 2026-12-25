@@ -15,6 +15,9 @@ LIRE, ECRIRE = "suivi:lire", "suivi:ecrire"
 TEXTES = "textes:lire"  # remarques et bloc-notes : un accès peut lire le suivi sans eux
 REMARQUE_MAX, NOTE_MAX = 2000, 5000
 REPENTIR = timedelta(days=1)  # une note retirée reste récupérable ce temps-là
+# Lignes par personne, bien au-delà de l'usage : un seul compte ne doit pas pouvoir remplir le disque.
+PLAFONDS = {"bloc_note": 1000, "note_annale": 2000, "partiel": 200, "periode": 200, "seance": 1000}
+HISTORIQUE = 50  # évaluations gardées par item, les plus récentes
 
 
 def lire(c: sa.Connection, acteur: Acteur) -> dict:
@@ -72,6 +75,14 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
         "notes": _notes(c, moi) if acteur.peut(TEXTES) else [],
         "dernier": dernier,
     }
+
+
+def verifier_place(c, acteur: Acteur, table: sa.Table) -> None:
+    """À appeler avant un ajout. Ce qui est retiré depuis moins d'un jour compte encore."""
+    maximum = PLAFONDS[table.name]
+    nombre = sa.select(sa.func.count()).where(table.c.utilisateur_id == acteur.utilisateur_id)
+    if c.scalar(nombre) >= maximum:
+        raise Invalide(f"Tu en as déjà {maximum} : c'est le maximum.")
 
 
 # --- Items ---
@@ -184,6 +195,19 @@ def evaluer(c, acteur: Acteur, ligne_id: str, niveau: str | None) -> None:
                 le=t.maintenant(),
             )
         )
+        _alleger_historique(c, acteur, [ligne_id])
+
+
+def _alleger_historique(c, acteur: Acteur, lignes: list[str]) -> None:
+    m = t.maitrise.c
+    rang = sa.func.row_number().over(partition_by=m.ligne_id, order_by=m.id.desc()).label("rang")
+    evaluations = (
+        sa.select(m.id, rang)
+        .where(m.utilisateur_id == acteur.utilisateur_id, m.ligne_id.in_(lignes))
+        .subquery()
+    )
+    anciennes = sa.select(evaluations.c.id).where(evaluations.c.rang > HISTORIQUE)
+    c.execute(t.maitrise.delete().where(m.id.in_(anciennes)))
 
 
 # --- Ajouts groupés : ce qui était fait avant le site, ou plusieurs items d'un coup ---
@@ -255,6 +279,8 @@ def completer(c, acteur: Acteur, cibles: list[dict]) -> int | None:
     for table, valeurs in ((t.realisation, tours), (t.maitrise, evaluations)):
         if valeurs:
             c.execute(table.insert(), [v | {"lot_id": ident} for v in valeurs])
+    if evaluations:
+        _alleger_historique(c, acteur, [v["ligne_id"] for v in evaluations])
     return ident
 
 
@@ -382,6 +408,7 @@ def noter_annale(c, acteur: Acteur, module_id: str, annee: str, session: int, no
         raise Invalide("Cette session d'annales n'existe pas.")
     if not 0 <= note <= r["bareme"]:
         raise Invalide(f"La note doit être comprise entre 0 et {r['bareme']}.")
+    verifier_place(c, acteur, t.note_annale)
     return c.execute(
         t.note_annale.insert()
         .values(
@@ -421,6 +448,7 @@ def ecrire_note(c, acteur: Acteur, texte: str, ident: int | None = None) -> int:
         raise Invalide("La note est vide.")
     b, maintenant = t.bloc_note.c, t.maintenant()
     if ident is None:
+        verifier_place(c, acteur, t.bloc_note)
         return c.execute(
             t.bloc_note.insert()
             .values(
