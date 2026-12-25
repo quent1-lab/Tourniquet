@@ -3,12 +3,21 @@
 export const CLE = 'copie';
 const FORMAT = 2; // à augmenter si la forme des données change : une copie d'un autre format est ignorée
 
+/** À qui est la copie, même écrite par une autre version du site. Rien s'il n'y en a pas. */
+export function proprietaire() {
+  try {
+    return JSON.parse(localStorage.getItem(CLE))?.etat?.compte?.email ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** `email` : compte attendu ; sans lui, la copie dit elle-même à qui elle est. */
 export function lireCopie(email) {
   try {
     const c = JSON.parse(localStorage.getItem(CLE));
-    const proprietaire = c?.etat?.compte?.email;
-    return c?.format === FORMAT && proprietaire && proprietaire === (email ?? proprietaire) ? c : null;
+    const sien = c?.etat?.compte?.email;
+    return c?.format === FORMAT && sien && sien === (email ?? sien) ? c : null;
   } catch {
     return null;
   }

@@ -3,7 +3,7 @@ import { lire, parlerPour, quandDeconnecte, quandReseau } from './api.js';
 import { fermerBarre } from './composants/barre.js';
 import { droits } from './composants/correction.js';
 import { detailOuvert } from './composants/detail.js';
-import { CLE, effacerCopie, garderCopie, lireCopie } from './copie.js';
+import { CLE, effacerCopie, garderCopie, lireCopie, proprietaire } from './copie.js';
 import { $, el, icone } from './dom.js';
 import * as accueil from './pages/accueil.js';
 import * as connexion from './pages/connexion.js';
@@ -67,7 +67,7 @@ async function relire() {
     const { gestes } = suivi.memoire;
     const donnees = await suivi.telecharger();
     while (occupe()) await new Promise(suite => { setTimeout(suite, 1000); });
-    if (etat.compte !== compte) return;
+    if (etat?.compte !== compte) return;
     if (gestes !== suivi.memoire.gestes) continue;
     suivi.memoire.lu = Date.now();
     const change = suivi.installer(donnees);
@@ -147,20 +147,19 @@ async function actualiser() {
   }
 }
 
-/** Tout ce que cet onglet et cet appareil savent de la personne, avant toute demande au serveur qui pourrait échouer. */
-function oublierTout() {
-  effacerCopie();
+/** Tout ce que cet onglet sait de la personne, avant toute demande au serveur qui pourrait échouer. */
+function oublierEcran() {
   suivi.oublier();
   etat = null;
   passage++; // une page encore en préparation ne s'affichera pas
   parlerPour(null);
   nav.hidden = true;
-  vue.replaceChildren();
+  vue.replaceChildren(el('p', { class: 'doux', role: 'status' }, 'Un instant…'));
 }
 
 /** `sortie` : la personne vient de se déconnecter ou d'effacer son compte. */
 export async function demarrer({ sortie = false } = {}) {
-  if (sortie) oublierTout();
+  if (sortie) { effacerCopie(); oublierEcran(); }
   // Le jeton d'un lien reçu quitte aussitôt la barre d'adresse, même suivi d'un caractère collé par une messagerie.
   // L'historique général du navigateur peut en garder l'adresse : c'est l'usage unique du lien qui protège.
   const recu = location.hash.match(/^#lien=([\w-]*)/);
@@ -174,7 +173,7 @@ export async function demarrer({ sortie = false } = {}) {
     vue.replaceChildren(erreurVue(erreur));
     return;
   }
-  if (!etat.compte || !lireCopie(etat.compte.email)) effacerCopie(); // jamais celle de quelqu'un d'autre
+  if (!etat.compte || proprietaire() !== etat.compte.email) effacerCopie(); // jamais celle de quelqu'un d'autre
   suivi.oublier();
   fermerBarre();
   return etat.compte ? montrer() : afficher(connexion);
@@ -196,9 +195,11 @@ let aGarder;
 addEventListener('enregistre', () => { clearTimeout(aGarder); aGarder = setTimeout(async () => { await enAttente(); garder(); }, 1000); });
 // Un autre onglet s'est déconnecté, ou a ouvert un autre compte : celui-ci suit.
 addEventListener('storage', e => {
-  if (e.key === CLE && etat?.compte && !lireCopie(etat.compte.email)) actualiser();
+  if ((e.key !== CLE && e.key !== null) || !etat?.compte || proprietaire() === etat.compte.email) return;
+  oublierEcran(); // tout de suite, même pendant une relecture ; la copie, elle, est peut-être déjà celle d'un autre
+  demarrer();
 });
-addEventListener('online', () => { if (etat?.compte) actualiser(); });
+addEventListener('online', () => { if (etat?.compte) actualiser(); else if (!etat) demarrer(); });
 teinterCadre();
 addEventListener('hashchange', () => {
   if (location.hash.startsWith('#lien=') || !etat?.compte) demarrer();
