@@ -1,5 +1,7 @@
 """Accès d'un assistant : les donner depuis le profil, et le point d'entrée qu'il appelle avec sa clé."""
 
+import asyncio
+
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -13,6 +15,7 @@ from tourniquet.web.securite import ENTREE_ASSISTANT
 
 routes = APIRouter(prefix="/acces")
 CORPS_MAX = 256 * 1024
+RECEPTION_MAX = 20  # secondes pour recevoir tout le message
 
 
 class Acces(BaseModel):
@@ -49,17 +52,22 @@ async def demander(requete: Request, ctx: Ctx):
     genre, _, cle = requete.headers.get("authorization", "").partition(" ")
     if genre.lower() != "bearer":
         cle = ""
+    corps = b""
     try:
+        await run_in_threadpool(_ouvrir, ctx.moteur, cle.strip())
+        async with asyncio.timeout(RECEPTION_MAX):
+            async for morceau in requete.stream():
+                corps += morceau
+                if len(corps) > CORPS_MAX:
+                    return JSONResponse(protocole.erreur(protocole.DEMANDE, "Message trop long."), 413)
+        # Encore une fois : la clé a pu être retirée pendant l'envoi.
         acteur = await run_in_threadpool(_ouvrir, ctx.moteur, cle.strip())
     except NonConnecte as e:
         return JSONResponse(
             {"code": e.code, "message": e.message}, 401, {"WWW-Authenticate": 'Bearer realm="tourniquet"'}
         )
-    corps = b""
-    async for morceau in requete.stream():
-        corps += morceau
-        if len(corps) > CORPS_MAX:
-            return JSONResponse(protocole.erreur(protocole.DEMANDE, "Message trop long."), 413)
+    except TimeoutError:
+        return JSONResponse(protocole.erreur(protocole.DEMANDE, "Message trop long à venir."), 408)
     statut, reponse = await run_in_threadpool(protocole.repondre, ctx.moteur, acteur, corps, requete.headers)
     return Response(status_code=statut) if reponse is None else JSONResponse(reponse, statut)
 

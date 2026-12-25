@@ -6,7 +6,6 @@ n'oblige à garder un état.
 """
 
 import base64
-import binascii
 import json
 import logging
 from collections.abc import Mapping
@@ -64,6 +63,8 @@ def repondre(
     ident, methode, parametres = message["id"], message["method"], message.get("params", {})
     if type(ident) not in (int, str) or not isinstance(methode, str) or not isinstance(parametres, dict):
         return 400, erreur(DEMANDE, "Demande mal formée.")
+    if isinstance(ident, str) and not ident.isprintable():
+        return 400, erreur(DEMANDE, "Identifiant de demande illisible.")
     try:
         actuel = _version(methode, parametres, entetes)
         resultat = _traiter(moteur, acteur, methode, parametres, actuel)
@@ -104,7 +105,7 @@ def _decoder(valeur: str | None) -> str | None:
     if valeur and valeur.startswith("=?base64?") and valeur.endswith("?="):
         try:
             return base64.b64decode(valeur[9:-2], validate=True).decode()
-        except (binascii.Error, UnicodeDecodeError):
+        except ValueError:
             return None
     return valeur
 

@@ -1,3 +1,4 @@
+import asyncio
 import json
 from datetime import timedelta
 
@@ -15,7 +16,7 @@ from tourniquet.comptes import service as comptes
 from tourniquet.erreurs import Interdit, Invalide, NonConnecte
 from tourniquet.planning import service as planning
 from tourniquet.suivi import service as suivi
-from tourniquet.web import creer_app
+from tourniquet.web import creer_app, routes_assistant
 
 META = {
     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -330,3 +331,59 @@ def test_tours_comptes_comme_le_site(faire, moi):
     faire(suivi.dater, moi, item, premiere, 1, jour)
     v = faire(Vue, moi)
     assert v.fin_du_tour(item, 1) == jour and v.fin_du_tour(item, 2) is None
+
+
+def test_une_cle_retiree_pendant_l_envoi_ne_sert_plus(client, faire, moi):
+    cle = faire(acces.creer, moi, "Essai", "lire", True)
+    corps = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).encode()
+
+    # Le retrait arrive entre l'ouverture de la demande et la fin de son corps.
+    vrai = routes_assistant._ouvrir
+    appels = []
+
+    def ouvrir(moteur, cle):
+        appels.append(cle)
+        if len(appels) == 2:
+            faire(acces.retirer, moi, faire(acces.lister, moi)[0]["id"])
+        return vrai(moteur, cle)
+
+    routes_assistant._ouvrir = ouvrir
+    try:
+        r = client.post("/mcp", content=corps, headers=porteur(cle))
+    finally:
+        routes_assistant._ouvrir = vrai
+    assert r.status_code == 401
+
+
+def test_un_envoi_qui_traine_est_abandonne(moteur, config, faire, moi, monkeypatch):
+    monkeypatch.setattr(routes_assistant, "RECEPTION_MAX", 0.05, raising=False)
+    cle = faire(acces.creer, moi, "Essai", "lire", False)
+    envoyes, etapes = [], iter([{"type": "http.request", "body": b"{", "more_body": True}])
+
+    async def recevoir():
+        for message in etapes:
+            return message
+        await asyncio.sleep(1)
+        return {"type": "http.request", "body": b"}", "more_body": False}
+
+    async def envoyer(message):
+        envoyes.append(message)
+
+    scope = {"type": "http", "method": "POST", "path": "/mcp", "raw_path": b"/mcp", "query_string": b""}
+    scope |= {"headers": [(b"authorization", f"Bearer {cle}".encode())], "client": ("test", 1)}
+    scope |= {"scheme": "http", "server": ("test", 80), "root_path": "", "http_version": "1.1"}
+    asyncio.run(creer_app(config)(scope, recevoir, envoyer))
+    assert envoyes[0]["status"] == 408
+
+
+def test_un_identifiant_de_message_impossible_est_refuse(client, faire, moi):
+    cle = faire(acces.creer, moi, "Essai", "lire", False)
+    corps = json.dumps({"jsonrpc": "2.0", "id": "\ud800", "method": "ping"})
+    assert client.post("/mcp", content=corps, headers=porteur(cle)).status_code == 400
+
+
+def test_un_nom_mal_code_est_refuse(client, faire, moi):
+    cle = faire(acces.creer, moi, "Essai", "lire", False)
+    demande = actuel("tools/call", {"name": "avancement"}, **{"Mcp-Name": "=?base64?é?=".encode("latin-1")})
+    demande["headers"] |= porteur(cle)
+    assert client.post("/mcp", **demande).status_code == 400
