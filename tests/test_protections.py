@@ -1,9 +1,11 @@
 import json
+from types import SimpleNamespace
 
 import pytest
 from conftest import MDP
 from fastapi.testclient import TestClient
 
+from tourniquet.comptes import secrets
 from tourniquet.web import creer_app
 from tourniquet.web.securite import CORPS_MAX
 
@@ -61,3 +63,17 @@ def test_le_fichier_du_programme_ne_se_lit_qu_apres_l_identite(client, programme
     assert client.post(chemin, content=b"{").status_code == 422
     assert client.post(chemin, json={"fichier": []}).status_code == 422
     assert client.post(chemin, content=json.dumps(gros)[:-1] + " " * 3_000_000 + "}").status_code == 413
+
+
+def test_un_essai_refuse_ne_coute_aucun_hachage(client, monkeypatch):
+    connecter(client)
+    calculs = []
+    vrai = secrets._hacheur.hash
+    monkeypatch.setattr(secrets, "_hacheur", SimpleNamespace(hash=lambda m: calculs.append(m) or vrai(m)))
+    monkeypatch.setattr(secrets, "verifier", lambda *_: False)
+    codes = [
+        client.post("/api/v1/compte/mot-de-passe", json={"actuel": "faux", "nouveau": "un autre mot"})
+        for _ in range(7)
+    ]
+    assert [r.status_code for r in codes] == [403] * 5 + [429] * 2
+    assert calculs == []

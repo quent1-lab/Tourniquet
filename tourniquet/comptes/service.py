@@ -171,9 +171,10 @@ def changer_mot_de_passe(moteur: sa.Engine, acteur: Acteur, actuel: str, nouveau
     u = t.utilisateur.c
     with lecture(moteur) as c:
         hache = c.scalar(sa.select(u.mot_de_passe).where(u.id == acteur.utilisateur_id))
-    nouveau_hache = secrets.hacher(nouveau)
+    secrets.controler(nouveau)
     if not _essai(moteur, acteur.utilisateur_id, ip, hache, actuel):
         raise Interdit("Le mot de passe actuel est incorrect.")
+    nouveau_hache = secrets.hacher(nouveau)  # coûteux : après le compte des essais
     with ecriture(moteur) as c:
         return _remplacer_mot_de_passe(c, acteur.utilisateur_id, nouveau_hache)
 

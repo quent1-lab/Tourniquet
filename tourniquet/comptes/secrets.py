@@ -18,11 +18,15 @@ CALCULS_SIMULTANES = 2
 _places = threading.BoundedSemaphore(CALCULS_SIMULTANES)
 
 
-def hacher(mot_de_passe: str) -> str:
+def controler(mot_de_passe: str) -> None:
     if len(mot_de_passe) < LONGUEUR_MIN:
         raise Invalide(f"Le mot de passe doit compter au moins {LONGUEUR_MIN} caractères.")
     if len(mot_de_passe) > LONGUEUR_MAX:
         raise Invalide(f"Le mot de passe ne peut pas dépasser {LONGUEUR_MAX} caractères.")
+
+
+def hacher(mot_de_passe: str) -> str:
+    controler(mot_de_passe)
     with _places:
         return _hacheur.hash(mot_de_passe)
 
