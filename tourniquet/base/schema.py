@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sqlalchemy as sa
 from sqlalchemy.types import TypeDecorator
 
+ENTIER_MAX = 2**31 - 1  # le plus grand identifiant, quelle que soit la base
+
 # Des contraintes nommées, sans quoi une migration SQLite ne saurait pas les retrouver.
 metadata = sa.MetaData(
     naming_convention={

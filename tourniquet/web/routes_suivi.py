@@ -6,7 +6,7 @@ from pydantic import BaseModel, Field
 
 from tourniquet.base import ecriture, lecture
 from tourniquet.suivi import service
-from tourniquet.web.contexte import Connecte, Ctx
+from tourniquet.web.contexte import Connecte, Ctx, Ident
 
 routes = APIRouter(prefix="/suivi")
 
@@ -31,7 +31,7 @@ class Texte(BaseModel):
 class NoteAnnale(BaseModel):
     module: str = Field(max_length=36)
     annee: str = Field(max_length=20)
-    session: int
+    session: int = Field(ge=1, le=100)
     note: float = Field(allow_inf_nan=False)
 
 
@@ -60,13 +60,13 @@ def valider(ligne: str, etape: str, corps: Tour, acteur: Connecte, ctx: Ctx):
 
 
 @routes.put("/items/{ligne}/etapes/{etape}/{passage}", status_code=204)
-def dater(ligne: str, etape: str, passage: int, corps: Jour, acteur: Connecte, ctx: Ctx):
+def dater(ligne: str, etape: str, passage: Ident, corps: Jour, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.dater(c, acteur, ligne, etape, passage, corps.date)
 
 
 @routes.delete("/items/{ligne}/etapes/{etape}/{passage}", status_code=204)
-def retirer(ligne: str, etape: str, passage: int, acteur: Connecte, ctx: Ctx):
+def retirer(ligne: str, etape: str, passage: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer(c, acteur, ligne, etape, passage)
 
@@ -90,7 +90,7 @@ def completer(corps: Lot, acteur: Connecte, ctx: Ctx):
 
 
 @routes.delete("/lots/{ident}", status_code=204)
-def defaire(ident: int, acteur: Connecte, ctx: Ctx):
+def defaire(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.defaire(c, acteur, ident)
 
@@ -102,13 +102,13 @@ def noter_annale(corps: NoteAnnale, acteur: Connecte, ctx: Ctx):
 
 
 @routes.delete("/annales/{ident}", status_code=204)
-def retirer_annale(ident: int, acteur: Connecte, ctx: Ctx):
+def retirer_annale(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_annale(c, acteur, ident)
 
 
 @routes.post("/annales/{ident}/retablir", status_code=204)
-def retablir_annale(ident: int, acteur: Connecte, ctx: Ctx):
+def retablir_annale(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_annale(c, acteur, ident, retiree=False)
 
@@ -120,18 +120,18 @@ def ajouter_note(corps: Texte, acteur: Connecte, ctx: Ctx):
 
 
 @routes.put("/notes/{ident}", status_code=204)
-def modifier_note(ident: int, corps: Texte, acteur: Connecte, ctx: Ctx):
+def modifier_note(ident: Ident, corps: Texte, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.ecrire_note(c, acteur, corps.texte, ident)
 
 
 @routes.delete("/notes/{ident}", status_code=204)
-def retirer_note(ident: int, acteur: Connecte, ctx: Ctx):
+def retirer_note(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_note(c, acteur, ident)
 
 
 @routes.post("/notes/{ident}/retablir", status_code=204)
-def retablir_note(ident: int, acteur: Connecte, ctx: Ctx):
+def retablir_note(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_note(c, acteur, ident, retiree=False)

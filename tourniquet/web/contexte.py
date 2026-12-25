@@ -3,10 +3,11 @@
 from typing import Annotated
 
 import sqlalchemy as sa
-from fastapi import Depends, Request, Response
+from fastapi import Depends, Path, Request, Response
 
 from tourniquet.acteur import Acteur
 from tourniquet.base import lecture
+from tourniquet.base.schema import ENTIER_MAX
 from tourniquet.comptes import service as comptes
 from tourniquet.config import Config
 from tourniquet.web.securite import adresse_ip
@@ -46,6 +47,7 @@ class Contexte:
 
 
 Ctx = Annotated[Contexte, Depends(Contexte)]
+Ident = Annotated[int, Path(ge=1, le=ENTIER_MAX)]
 
 
 def _acteur(ctx: Ctx) -> Acteur:

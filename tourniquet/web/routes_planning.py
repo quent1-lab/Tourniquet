@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 from tourniquet.base import ecriture, lecture
 from tourniquet.planning import service
-from tourniquet.web.contexte import Connecte, Ctx
+from tourniquet.web.contexte import Connecte, Ctx, Ident
 
 routes = APIRouter(prefix="/planning")
 
@@ -60,19 +60,19 @@ def ajouter_partiel(corps: Partiel, acteur: Connecte, ctx: Ctx):
 
 
 @routes.put("/partiels/{ident}", status_code=204)
-def modifier_partiel(ident: int, corps: Partiel, acteur: Connecte, ctx: Ctx):
+def modifier_partiel(ident: Ident, corps: Partiel, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.noter_partiel(c, acteur, corps.nom, corps.jour, corps.modules, ident, corps.debut)
 
 
 @routes.delete("/partiels/{ident}", status_code=204)
-def retirer_partiel(ident: int, acteur: Connecte, ctx: Ctx):
+def retirer_partiel(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_partiel(c, acteur, ident)
 
 
 @routes.post("/partiels/{ident}/retablir", status_code=204)
-def retablir_partiel(ident: int, acteur: Connecte, ctx: Ctx):
+def retablir_partiel(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_partiel(c, acteur, ident, retire=False)
 
@@ -84,19 +84,19 @@ def ajouter_periode(corps: Periode, acteur: Connecte, ctx: Ctx):
 
 
 @routes.put("/periodes/{ident}", status_code=204)
-def modifier_periode(ident: int, corps: Periode, acteur: Connecte, ctx: Ctx):
+def modifier_periode(ident: Ident, corps: Periode, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.noter_periode(c, acteur, corps.type, corps.debut, corps.fin, corps.rythme, ident)
 
 
 @routes.delete("/periodes/{ident}", status_code=204)
-def retirer_periode(ident: int, acteur: Connecte, ctx: Ctx):
+def retirer_periode(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_periode(c, acteur, ident)
 
 
 @routes.post("/periodes/{ident}/retablir", status_code=204)
-def retablir_periode(ident: int, acteur: Connecte, ctx: Ctx):
+def retablir_periode(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_periode(c, acteur, ident, retiree=False)
 
@@ -108,18 +108,18 @@ def ajouter_seance(corps: Seance, acteur: Connecte, ctx: Ctx):
 
 
 @routes.put("/seances/{ident}", status_code=204)
-def modifier_seance(ident: int, corps: Seance, acteur: Connecte, ctx: Ctx):
+def modifier_seance(ident: Ident, corps: Seance, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.noter_seance(c, acteur, corps.titre, corps.jour, corps.lignes, corps.prevues(), ident)
 
 
 @routes.delete("/seances/{ident}", status_code=204)
-def retirer_seance(ident: int, acteur: Connecte, ctx: Ctx):
+def retirer_seance(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_seance(c, acteur, ident)
 
 
 @routes.post("/seances/{ident}/retablir", status_code=204)
-def retablir_seance(ident: int, acteur: Connecte, ctx: Ctx):
+def retablir_seance(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_seance(c, acteur, ident, retiree=False)

@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 from tourniquet.assistant import acces, protocole
 from tourniquet.base import ecriture, lecture
 from tourniquet.erreurs import NonConnecte
-from tourniquet.web.contexte import Connecte, Ctx
+from tourniquet.web.contexte import Connecte, Ctx, Ident
 from tourniquet.web.securite import ENTREE_ASSISTANT
 
 routes = APIRouter(prefix="/acces")
@@ -35,7 +35,7 @@ def creer(corps: Acces, acteur: Connecte, ctx: Ctx):
 
 
 @routes.delete("/{ident}", status_code=204)
-def retirer(ident: int, acteur: Connecte, ctx: Ctx):
+def retirer(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         acces.retirer(c, acteur, ident)
 

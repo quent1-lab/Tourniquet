@@ -77,3 +77,13 @@ def test_un_essai_refuse_ne_coute_aucun_hachage(client, monkeypatch):
     ]
     assert [r.status_code for r in codes] == [403] * 5 + [429] * 2
     assert calculs == []
+
+
+@pytest.mark.parametrize("ident", ["9" * 30, "-1", str(2**63)])
+def test_un_identifiant_impossible_n_est_pas_une_panne(client, ident):
+    connecter(client)
+    client = TestClient(client.app, headers=ORIGINE, cookies=client.cookies, raise_server_exceptions=False)
+    for chemin in ("suivi/notes", "suivi/annales", "suivi/lots", "planning/seances", "acces"):
+        assert client.delete(f"/api/v1/{chemin}/{ident}").status_code < 500
+    r = client.put(f"/api/v1/suivi/notes/{ident}", json={"texte": "x"})
+    assert r.status_code < 500

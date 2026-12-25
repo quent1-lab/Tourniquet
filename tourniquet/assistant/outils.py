@@ -254,7 +254,12 @@ def bloc_notes(c, acteur: Acteur, _: Demande) -> dict:
 # --- Préparer ---
 
 Remplace = Annotated[
-    int | None, Field(description="Identifiant à remplacer en entier ; absent, un nouvel élément est ajouté")
+    int | None,
+    Field(
+        ge=1,
+        le=t.ENTIER_MAX,
+        description="Identifiant à remplacer en entier ; absent, un nouvel élément est ajouté",
+    ),
 ]
 
 
@@ -327,7 +332,7 @@ RETIRER = {
 
 class Retrait(Demande):
     genre: Literal[*RETIRER]
-    id: int
+    id: int = Field(ge=1, le=t.ENTIER_MAX)
     retablir: bool = Field(False, description="Vrai : remet un élément retiré depuis moins d'un jour")
 
 
