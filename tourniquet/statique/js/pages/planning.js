@@ -1,6 +1,6 @@
 import { modifierAuPlanning } from '../actions.js';
 import { barre, changer } from '../composants/barre.js';
-import { ouvrirElement, ouvrirJour, ouvrirRythme } from '../composants/calendrier.js';
+import { corpsPartiel, ouvrirElement, ouvrirJour, ouvrirRythme } from '../composants/calendrier.js';
 import { couleur } from '../composants/module.js';
 import { joursAvant, jourCourt, jourLong, nomType } from '../composants/semaine.js';
 import { refaire } from '../composants/tours.js';
@@ -12,6 +12,7 @@ export const titre = 'Planning';
 export const suivi = true;
 
 const JOURS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+const ceMois = () => aujourdhui().slice(0, 7);
 const etat = { mois: null, vue: 'mois' };
 const jauge = (part, attributs = {}) => el('span', { class: 'fil', ...attributs, variables: { '--v': Math.min(1, part) } });
 
@@ -46,10 +47,10 @@ function carteRythme(b, reel) {
     c && avis(c, reel));
 }
 
-function avis({ trop, demande, moins }, reel) {
+function avis({ trop, demande, des, moins }, reel) {
   if (!trop) return reel.normal === undefined ? null : el('p', { class: 'avis' }, 'Tu es dans les temps.');
   return el('div', { class: 'avis' },
-    el('p', {}, Number.isFinite(demande) ? `Il faudrait ${Math.round(demande)} items par semaine normale.` : 'Aucun jour de travail avant le partiel.'),
+    el('p', {}, Number.isFinite(demande) ? `Il faudrait ${Math.round(demande)} items par semaine normale${des > aujourdhui() ? `, à partir du ${dire(des)}` : ''}.` : 'Aucun jour de travail avant le partiel.'),
     moins ? el('button', { type: 'button', class: 'val', onclick: () => viser(moins) },
       `${court(moins.m)} : viser ${pluriel(moins.tours, 'tour')}`, el('small', {}, `soit ${Math.round(moins.demande)} par semaine`))
       : el('p', {}, 'Déplace une période ou vise moins de tours.'));
@@ -57,7 +58,7 @@ function avis({ trop, demande, moins }, reel) {
 
 function viser({ m, partiel, tours }) {
   const texte = `${m.nom} : ${pluriel(tours, 'tour')} ${tours > 1 ? 'visés' : 'visé'}`;
-  const poser = vus => modifierAuPlanning('partiels', partiel.id, { nom: partiel.nom, jour: partiel.jour, modules: vus });
+  const poser = vus => modifierAuPlanning('partiels', partiel.id, { ...corpsPartiel(partiel), modules: vus });
   changer(() => poser({ ...partiel.modules, [m.id]: tours }), texte, () => poser(partiel.modules)).catch(erreur => barre(`Pas enregistré. ${erreur.message}`));
 }
 
@@ -65,7 +66,7 @@ function viser({ m, partiel, tours }) {
 
 const carre = (m, plein) => el('i', { class: `pm${plein ? ' ok' : ''}`, ...couleur(m) });
 
-function caseJour(jour, colonne, { faits, prevus, mois }) {
+function caseJour(jour, colonne, { faits, prevus, mois, premier }) {
   const f = faits[jour] ?? [];
   const seances = seancesDu(jour);
   const choisis = seances.reduce((s, x) => s + x.items.length, 0);
@@ -73,11 +74,11 @@ function caseJour(jour, colonne, { faits, prevus, mois }) {
   const seance = seances.length > 1 ? `${seances.length} séances` : seances[0]?.titre;
   const partiels = planning.partiels.filter(x => x.jour === jour);
   const nom = partiels.map(x => x.nom).join(', ');
-  const classes = ['jr', jour === aujourdhui() && 'auj', nom && 'part', mois && !jour.startsWith(mois) && 'hors'].filter(Boolean).join(' ');
+  const classes = ['jr', jour === aujourdhui() && 'auj', nom && 'part', mois ? !jour.startsWith(mois) && 'hors' : Number(jour.slice(5, 7)) % 2 !== Number(aujourdhui().slice(5, 7)) % 2 && 'autre'].filter(Boolean).join(' ');
   return el('button', { type: 'button', class: classes, 'data-j': jour, 'data-c': jour, variables: { 'grid-column': colonne + 1 },
     'aria-label': [dire(jour), nom, seance && `${seance}, ${pluriel(choisis, 'item')}`, f.length && `${pluriel(f.length, 'item')} ${f.length > 1 ? 'faits' : 'fait'}`, p.length && `environ ${p.length} à faire`].filter(Boolean).join(', '),
     onclick: () => ouvrirJour(jour, p.length, { ajoute }) },
-  el('span', { class: 'hj' }, el('b', {}, Number(jour.slice(8)), jour.endsWith('-01') && el('small', {}, ` ${dire(jour, { month: 'short' })}`)),
+  el('span', { class: 'hj' }, el('b', {}, Number(jour.slice(8)), (jour.endsWith('-01') || jour === premier) && el('small', {}, ` ${dire(jour, { month: 'short' })}`)),
     f.length > 0 && el('em', { class: 'fa' }, f.length), p.length > 0 && el('em', { class: 'pr' }, p.length)),
   nom ? el('span', { class: 'np' }, el('span', {}, nom)) : el('span', { class: 'pts' }, f.map(x => carre(x.item.module, true)), p.map(m => carre(m))),
   seance && el('span', { class: 'sc' }, el('b', {}, choisis), el('span', {}, ` ${seance}`)));
@@ -130,17 +131,19 @@ function calendrier() {
   const b = bilan();
   if (!b.partiel) etat.vue = 'mois';
   const parMois = etat.vue === 'mois';
-  const contexte = { b, faits: faitsParJour(), prevus: prevusParJour(b), mois: parMois ? etat.mois : null };
+  const vues = semainesVues(b);
+  const contexte = { b, premier: parMois ? null : vues[0], faits: faitsParJour(), prevus: prevusParJour(b), mois: parMois ? etat.mois : null };
   const total = parMois ? Object.entries(contexte.faits).reduce((s, [j, l]) => s + (j.startsWith(etat.mois) ? l.length : 0), 0) : 0;
   const fleche = (n, nom, texte) => el('button', { type: 'button', 'aria-label': texte, 'data-c': nom, disabled: !parMois, onclick: () => avancer(n) }, icone(nom));
   const vue = (cle, texte, attributs = {}) => el('button', { type: 'button', 'data-c': cle, 'aria-pressed': String(etat.vue === cle), ...attributs,
     onclick() { etat.vue = cle; redessiner(); } }, texte);
-  const grille = el('div', { class: 'grille defile' }, semainesVues(b).map(l => rangee(l, contexte)));
+  const grille = el('div', { class: `grille defile${parMois ? '' : ' suivie'}` }, vues.map(l => rangee(l, contexte)));
   glisser(grille);
   return [
     el('div', { class: 'tc' },
       el('div', { class: 'fl' }, fleche(-1, 'avant', 'Mois précédent'),
         el('h2', { 'aria-live': 'polite' }, parMois ? dire(`${etat.mois}-15`, { month: 'long', year: 'numeric' }) : 'Jusqu’au partiel'), fleche(1, 'apres', 'Mois suivant')),
+      parMois && etat.mois !== ceMois() && el('button', { type: 'button', class: 'retour', onclick() { etat.mois = ceMois(); redessiner(); } }, 'Aujourd’hui'),
       total > 0 && el('p', { class: 'tm' }, `${pluriel(total, 'item')} ce mois`),
       el('div', { class: 'onglets vc' }, vue('mois', 'Mois'), vue('partiel', 'Jusqu’au partiel', { disabled: !b.partiel })),
       el('button', { type: 'button', class: 'ajout', 'aria-label': 'Ajouter au planning', onclick: () => ouvrirElement(null, {}, { ajoute }) }, icone('plus'), el('span', {}, 'Ajouter'))),
@@ -180,7 +183,7 @@ function glisser(grille) {
 }
 
 export function dessiner() {
-  etat.mois ??= aujourdhui().slice(0, 7);
+  etat.mois ??= ceMois();
   const b = bilan();
   const colonne = el('div', { class: 'colonne' });
   redessiner = () => refaire(colonne, ...calendrier());

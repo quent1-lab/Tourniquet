@@ -266,13 +266,13 @@ def test_seance_preparee_puis_faite(faire, moi, appeler, client):
     jour = t.jour_local(t.maintenant())
     a, b = (x["id"] for x in appeler("chercher_items", nombre=2)["resultats"])
     etape = appeler("avancement")["etapes_d_un_tour"][0]["cle"]
-    ident = appeler("prevoir_seance", titre="Soir", jour=str(jour), items=[b, a], etape=etape)["id"]
+    ident = appeler("prevoir_seance", titre="Soir", jour=str(jour), items=[b, a], etapes=[etape])["id"]
     appeler("valider_etape", item=a, etape=etape, tour=1)
     (s,) = appeler("lire_planning")["seances"]
     assert [(i["id"], i["fait"]) for i in s["items"]] == [(b, False), (a, True)]
     assert s["par_assistant"] is True
     # Reprise sur le site, elle garde son origine ; une séance du site n'en a pas.
-    faire(planning.noter_seance, moi, "Soir", jour, [a], None, ident)
+    faire(planning.noter_seance, moi, "Soir", jour, [a], (), ident)
     faire(planning.noter_seance, moi, "À moi", jour, [a])
     assert [x["par_assistant"] for x in faire(planning.lire, moi)["seances"]] == [True, False]
     appeler("retirer_du_planning", genre="seance", id=ident)

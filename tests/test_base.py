@@ -255,3 +255,30 @@ def test_les_ecritures_font_la_queue(moteur):
         list(fils.map(ecrire, range(8)))
     with base.lecture(moteur) as c:
         assert c.execute(sa.select(sa.func.count()).select_from(t.faculte)).scalar() == 8
+
+
+@propre_a_sqlite
+def test_migration_0008_garde_les_seances(moteur, config, admin, programme):
+    """Chaque séance garde ses items et son étape."""
+    from alembic import command
+
+    with base.lecture(moteur) as c:
+        item = c.scalar(sa.select(t.ligne.c.id).limit(1))
+        etape = c.scalar(sa.select(t.etape.c.id).where(t.etape.c.cle == "qcm"))
+    fichier = config.dossier / "ancienne.db"
+    url = f"sqlite:///{fichier}"
+    base.migrer(url, "0007")
+    m = base.creer_moteur(url, cles_etrangeres=False)
+    with base.ecriture(m) as c:
+        for ident, e in ((1, etape), (2, None)):
+            c.exec_driver_sql(
+                "INSERT INTO seance (id, utilisateur_id, titre, jour, etape_id) "
+                "VALUES (?, 'u', 'S', '2026-01-05', ?)",
+                (ident, e),
+            )
+            c.exec_driver_sql("INSERT INTO seance_ligne VALUES (?, ?, 0)", (ident, item))
+        command.upgrade(base._alembic(c), "0008")
+        assert c.execute(sa.select(t.seance_etape)).all() == [(1, etape)]
+        assert c.scalar(sa.select(sa.func.count()).select_from(t.seance_ligne)) == 2
+        assert "AUTOINCREMENT" in c.scalar(sa.text("SELECT sql FROM sqlite_master WHERE name = 'seance'"))
+    m.dispose()

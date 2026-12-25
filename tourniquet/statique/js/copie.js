@@ -1,7 +1,7 @@
 // Dernière lecture du serveur, gardée sur l'appareil pour ouvrir le site sans attendre et le consulter hors connexion.
 // Elle s'efface à la déconnexion.
 const CLE = 'copie';
-const FORMAT = 1; // à augmenter si la forme des données change : une copie d'un autre format est ignorée
+const FORMAT = 2; // à augmenter si la forme des données change : une copie d'un autre format est ignorée
 
 export function lireCopie() {
   try {

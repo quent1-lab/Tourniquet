@@ -13,6 +13,7 @@ routes = APIRouter(prefix="/planning")
 class Partiel(BaseModel):
     nom: str = Field(max_length=200)
     jour: date
+    debut: date | None = None
     modules: dict[str, int] = Field(max_length=100)
 
 
@@ -26,8 +27,12 @@ class Periode(BaseModel):
 class Seance(BaseModel):
     titre: str = Field(max_length=200)
     jour: date
-    etape: str | None = Field(default=None, max_length=30)
+    etapes: list[str] | None = Field(default=None, max_length=20)
+    etape: str | None = Field(default=None, max_length=30)  # envoyé par l'interface d'avant `etapes`
     lignes: list[str] = Field(max_length=100)
+
+    def prevues(self) -> list[str]:
+        return self.etapes if self.etapes is not None else [self.etape] if self.etape else []
 
 
 class Rythmes(BaseModel):
@@ -49,13 +54,15 @@ def rythmes(corps: Rythmes, acteur: Connecte, ctx: Ctx):
 @routes.post("/partiels", status_code=201)
 def ajouter_partiel(corps: Partiel, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
-        return {"id": service.noter_partiel(c, acteur, corps.nom, corps.jour, corps.modules)}
+        return {
+            "id": service.noter_partiel(c, acteur, corps.nom, corps.jour, corps.modules, debut=corps.debut)
+        }
 
 
 @routes.put("/partiels/{ident}", status_code=204)
 def modifier_partiel(ident: int, corps: Partiel, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
-        service.noter_partiel(c, acteur, corps.nom, corps.jour, corps.modules, ident)
+        service.noter_partiel(c, acteur, corps.nom, corps.jour, corps.modules, ident, corps.debut)
 
 
 @routes.delete("/partiels/{ident}", status_code=204)
@@ -97,13 +104,13 @@ def retablir_periode(ident: int, acteur: Connecte, ctx: Ctx):
 @routes.post("/seances", status_code=201)
 def ajouter_seance(corps: Seance, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
-        return {"id": service.noter_seance(c, acteur, corps.titre, corps.jour, corps.lignes, corps.etape)}
+        return {"id": service.noter_seance(c, acteur, corps.titre, corps.jour, corps.lignes, corps.prevues())}
 
 
 @routes.put("/seances/{ident}", status_code=204)
 def modifier_seance(ident: int, corps: Seance, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
-        service.noter_seance(c, acteur, corps.titre, corps.jour, corps.lignes, corps.etape, ident)
+        service.noter_seance(c, acteur, corps.titre, corps.jour, corps.lignes, corps.prevues(), ident)
 
 
 @routes.delete("/seances/{ident}", status_code=204)

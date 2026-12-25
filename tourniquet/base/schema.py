@@ -371,6 +371,7 @@ partiel = sa.Table(
     sa.Column("nom", sa.String(60), nullable=False),
     sa.Column("jour", sa.Date, nullable=False),
     sa.Column("supprime_le", Instant),
+    sa.Column("debut", sa.Date),  # des révisions ; vide, il se déduit des autres partiels
     sqlite_autoincrement=True,
 )
 
@@ -406,12 +407,18 @@ seance = sa.Table(
     _a_utilisateur(nullable=False, index=True),
     sa.Column("titre", sa.String(60), nullable=False),
     sa.Column("jour", sa.Date, nullable=False),
-    sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT")),
     sa.Column("supprime_le", Instant),
     sa.Column(
         "par_assistant", sa.Boolean(create_constraint=False), nullable=False, server_default=sa.false()
     ),
     sqlite_autoincrement=True,
+)
+
+seance_etape = sa.Table(
+    "seance_etape",
+    metadata,
+    sa.Column("seance_id", sa.ForeignKey("seance.id", ondelete="CASCADE"), primary_key=True),
+    sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT"), primary_key=True),
 )
 
 seance_ligne = sa.Table(

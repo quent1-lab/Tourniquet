@@ -37,13 +37,13 @@ La seconde concerne le programme. Un item se corrige depuis son détail : numér
 
 ## Planning
 
-Chacun indique ses partiels, avec une date et le nombre de tours visé pour chaque module, puis ses stages, ses vacances et ses semaines de révision. Tourniquet répartit ce qui reste jusqu'à la veille du partiel : une semaine de stage compte pour moitié, les vacances pour rien, sauf si l'on en décide autrement. Un item compte une fois toutes les étapes du tour faites.
+Chacun indique ses partiels, avec une date et le nombre de tours visé pour chaque module, puis ses stages, ses vacances et ses semaines de révision. Tourniquet répartit ce qui reste jusqu'à la veille du partiel : une semaine de stage compte pour moitié, les vacances pour rien, sauf si l'on en décide autrement. Quand deux partiels portent sur des semestres différents, les révisions du second commencent le lendemain du premier, ou à la date qu'on lui donne. Un item compte une fois toutes les étapes du tour faites.
 
 L'objectif vaut pour la semaine. Le calendrier montre aussi une part par jour, à titre indicatif, à côté de ce qui a vraiment été fait. Une semaine manquée ne s'affiche pas comme un retard, elle s'étale sur les suivantes. Après deux semaines, le site connaît le rythme réel de la personne ; si le planning demande nettement plus, ou dépasse le maximum qu'elle s'est fixé, il propose de viser un tour de moins sur un module.
 
 Les tours sans date, indiqués à la première connexion, réduisent ce qui reste à faire mais n'entrent pas dans ce rythme. Le planning ne dit pas quand revoir un item pour ne pas l'oublier.
 
-Pour choisir plutôt que suivre la répartition, on prévoit une séance : un jour, un titre, des items, et une étape ou le tour entier. Le jour venu, elle s'affiche en haut de l'accueil et ses items se valident sur place. Une séance laissée de côté reste à sa date, rien ne la reporte.
+Pour choisir plutôt que suivre la répartition, on prévoit une séance : un jour, un titre, des items, et une ou plusieurs étapes, ou le tour entier. Le jour venu, elle s'affiche en haut de l'accueil et ses items se valident sur place. Une séance laissée de côté reste à sa date, rien ne la reporte.
 
 ## Ce que chacun règle pour soi
 

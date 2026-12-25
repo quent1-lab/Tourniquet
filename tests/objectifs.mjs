@@ -52,14 +52,15 @@ const essais = {
     assert.equal(suivi.instantane(), null);
   },
   async 'une séance est faite par l’étape prévue, le jour dit ou après'() {
-    const seance = (etape, lignes) => ({ id: 1, titre: 'S', jour: '2026-01-05', etape, lignes });
-    const etapes = { A1: [['2026-01-04'], ['2026-01-05']], A2: [['2026-01-06'], []], A3: [[null], [null]] };
-    await monde({ etapes, seances: [seance('qcm', ['A1', 'A2', 'parti']), seance(null, ['A1', 'A2', 'A3']), seance('masquee', ['A1'])] });
-    const [qcm, tour, masquee] = o.seancesDu('2026-01-05');
+    const seance = (etapes, lignes) => ({ id: 1, titre: 'S', jour: '2026-01-05', etapes, lignes });
+    const etapes = { A1: [['2026-01-04'], ['2026-01-05']], A2: [['2026-01-06'], []], A3: [[null], [null]], A4: [['2026-01-05'], ['2026-01-06']] };
+    await monde({ etapes, seances: [seance(['qcm'], ['A1', 'A2', 'parti']), seance([], ['A1', 'A2', 'A3']), seance(['masquee'], ['A1']), seance(['fiche', 'qcm'], ['A1', 'A4'])] });
+    const [qcm, tour, masquee, deux] = o.seancesDu('2026-01-05');
     const vus = s => s.items.map(i => o.prevuFait(s, i));
     assert.deepEqual(vus(qcm), [true, false]);
     assert.deepEqual(vus(tour), [true, false, false]);
     assert.deepEqual(vus(masquee), [true]);
+    assert.deepEqual(vus(deux), [false, true]); // la fiche de A1 date d'avant
     assert.deepEqual(o.seancesDu('2026-01-06'), []);
   },
   async 'réparti également, sans rien perdre'() {
@@ -109,6 +110,46 @@ const essais = {
     assert.equal(['07', '08', '09', '10', '11'].reduce((s, j) => s + total(`2026-01-${j}`), 0), b.but - 3);
     assert.equal(['12', '13', '14'].reduce((s, j) => s + total(`2026-01-${j}`), 0), b.suite.total);
     assert.equal(total('2026-01-06') + total('2026-01-15'), 0);
+  },
+  async 'un autre semestre attend la fin du partiel d’avant'() {
+    const s2 = { jour: '2026-02-16', modules: { C: 1 } };
+    await monde({ partiels: [PARTIEL, s2] });
+    const b = o.bilan();
+    assert.deepEqual(totaux(b), [10, 10, 10, 10, 5, 5]);
+    assert.deepEqual([b.demande, b.des], [10, JOUR]); // l'un après l'autre : rien ne s'additionne
+    const jours = Object.entries(o.prevusParJour(b)).filter(([, l]) => l.some(m => m.id === 'C')).map(([j]) => j).sort();
+    assert.ok(jours[0] >= '2026-02-03' && jours.at(-1) < '2026-02-16');
+    // Le même semestre n'attend pas.
+    await monde({ partiels: [PARTIEL, { jour: '2026-02-16', modules: { B: 1 } }] });
+    assert.ok(o.bilan().parts.some(x => x.m.id === 'B'));
+    // Une date choisie l'emporte, plus tard ou tout de suite.
+    await monde({ partiels: [PARTIEL, { ...s2, debut: '2026-02-09' }] });
+    assert.deepEqual(totaux(o.repartir()), [10, 10, 10, 10, 0, 10]);
+    await monde({ partiels: [PARTIEL, { ...s2, debut: JOUR }] });
+    assert.ok(o.bilan().parts.some(x => x.m.id === 'C'));
+    // Le lendemain d'un autre semestre : aucun jour entre les deux, donc pas d'attente.
+    await monde({ partiels: [PARTIEL, { jour: '2026-02-03', modules: { C: 1 } }] });
+    assert.equal(totaux(o.repartir()).reduce((x, y) => x + y), 50);
+    // Le premier partiel passé, le second n'avance pas ses dates.
+    await monde({ partiels: [{ jour: '2026-01-06', modules: { A: 1 } }, { jour: '2026-01-19', modules: { C: 1 } }] });
+    assert.deepEqual([o.debutRevisions(suivi.planning.partiels[1]), totaux(o.repartir())], ['2026-01-07', [4, 6]]);
+  },
+  async 'l’avance sur un partiel lointain ne remplit pas la semaine'() {
+    await monde({ partiels: [PARTIEL, { jour: '2026-02-16', modules: { C: 1 } }], etapes: faits(4, '2026-01-06', 'C') });
+    const b = o.bilan();
+    assert.deepEqual([b.but, b.faits, totaux(b).reduce((x, y) => x + y)], [10, 0, 46]);
+  },
+  async 'une demande plus forte plus tard dit quand elle commence'() {
+    await monde({ n: 4, partiels: [PARTIEL, { jour: '2026-02-10', modules: { C: 4 } }] });
+    const b = o.bilan();
+    assert.deepEqual([b.demande, b.des], [40, '2026-02-03']);
+    assert.equal(o.conseil(b, {}).moins.m.id, 'C');
+  },
+  async 'un jour sans rien faire se répartit sur les suivants'() {
+    await monde({ n: 28, partiels: [PARTIEL] }); // 7 par semaine ; lundi et mardi sont passés sans rien
+    const b = o.bilan();
+    const jours = o.prevusParJour(b);
+    assert.equal(['07', '08', '09', '10', '11'].reduce((s, j) => s + (jours[`2026-01-${j}`]?.length ?? 0), 0), 7);
   },
   async 'aucun jour de travail : une demande sans fin, pas une erreur'() {
     await monde({ partiels: [PARTIEL], periodes: [{ debut: '2026-01-01', fin: '2026-02-10', rythme: 'aucun' }] });

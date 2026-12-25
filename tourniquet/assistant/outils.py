@@ -48,11 +48,11 @@ class Vue:
         return max((j for e in self.etapes if (j := self.faits(item, e)[tour - 1])), default=None)
 
     def prevu_fait(self, seance: dict, item: str) -> bool:
-        if seance["etape"] in self.etapes:
-            jours = self.faits(item, seance["etape"])
-        else:
-            jours = [self.fin_du_tour(item, self.tours(item))]
-        return any(j and j >= seance["jour"] for j in jours)
+        prevues = [self.faits(item, e) for e in self.etapes if e in seance["etapes"]]
+        return all(
+            any(j and j >= seance["jour"] for j in jours)
+            for jours in prevues or [[self.fin_du_tour(item, self.tours(item))]]
+        )
 
     def cible(self, module: str) -> dict | None:
         """Prochain partiel du module et tours à y avoir faits."""
@@ -192,7 +192,7 @@ def lire_planning(c, acteur: Acteur, _: Demande) -> dict:
         ],
         "periodes": p["periodes"],
         "seances": [
-            {k: s[k] for k in ("id", "titre", "jour", "etape", "par_assistant")}
+            {k: s[k] for k in ("id", "titre", "jour", "etapes", "par_assistant")}
             | {"items": [v.court(i) | {"fait": v.prevu_fait(s, i)} for i in s["lignes"]]}
             for s in p["seances"]
         ],
@@ -264,12 +264,14 @@ class Seance(Demande):
     items: list[Ident] = Field(
         min_length=1, max_length=planning.SEANCE_MAX, description="Identifiants, dans l'ordre voulu"
     )
-    etape: str | None = Field(None, max_length=30, description="Clé d'étape ; absente, le tour entier")
+    etapes: list[Annotated[str, Field(max_length=30)]] = Field(
+        [], max_length=20, description="Clés d'étapes, une ou plusieurs ; vide, le tour entier"
+    )
     remplace: Remplace = None
 
 
 def prevoir_seance(c, acteur: Acteur, d: Seance) -> dict:
-    return {"id": planning.noter_seance(c, acteur, d.titre, d.jour, d.items, d.etape, d.remplace)}
+    return {"id": planning.noter_seance(c, acteur, d.titre, d.jour, d.items, d.etapes, d.remplace)}
 
 
 class Vise(Demande):
@@ -280,13 +282,18 @@ class Vise(Demande):
 class Partiel(Demande):
     nom: str = Field(max_length=planning.NOM_MAX)
     jour: date
+    debut: date | None = Field(
+        None,
+        description="Premier jour des révisions ; absent, le lendemain du partiel d'avant s'il porte sur un "
+        "autre semestre, sinon tout de suite",
+    )
     modules: list[Vise] = Field(min_length=1, max_length=100, description="Tours visés par module")
     remplace: Remplace = None
 
 
 def noter_partiel(c, acteur: Acteur, d: Partiel) -> dict:
     modules = {x.module: x.tours for x in d.modules}
-    return {"id": planning.noter_partiel(c, acteur, d.nom, d.jour, modules, d.remplace)}
+    return {"id": planning.noter_partiel(c, acteur, d.nom, d.jour, modules, d.remplace, d.debut)}
 
 
 class Periode(Demande):

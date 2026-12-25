@@ -45,7 +45,7 @@ def items(planning):
 def test_partiel_ajoute_modifie_retire_retabli(faire, moi, modules):
     a, b = modules["M01"], modules["M02"]
     ident = faire(service.noter_partiel, moi, " Partiels ", JOUR, {a: 3, b: 2})
-    attendu = {"id": ident, "nom": "Partiels", "jour": JOUR, "modules": {a: 3, b: 2}}
+    attendu = {"id": ident, "nom": "Partiels", "jour": JOUR, "debut": None, "modules": {a: 3, b: 2}}
     assert faire(service.lire, moi)["partiels"] == [attendu]
     faire(service.noter_partiel, moi, "Partiels", JOUR, {b: 1}, ident)
     assert faire(service.lire, moi)["partiels"] == [attendu | {"modules": {b: 1}}]
@@ -121,18 +121,18 @@ def lignes(moteur, programme):
 
 def test_seance_ajoutee_modifiee_retiree(faire, moi, lignes):
     a, b, d = lignes[:3]
-    ident = faire(service.noter_seance, moi, " Cardio ", JOUR, [d, a, d], "qcm")
+    ident = faire(service.noter_seance, moi, " Cardio ", JOUR, [d, a, d], ["qcm", "fiche", "qcm"])
     attendu = {
         "id": ident,
         "titre": "Cardio",
         "jour": JOUR,
-        "etape": "qcm",
+        "etapes": ["fiche", "qcm"],
         "par_assistant": False,
         "lignes": [d, a],
     }
     assert faire(service.lire, moi)["seances"] == [attendu]
-    faire(service.noter_seance, moi, "Cardio", JOUR, [b], None, ident)
-    nouveau = attendu | {"etape": None, "lignes": [b]}
+    faire(service.noter_seance, moi, "Cardio", JOUR, [b], (), ident)
+    nouveau = attendu | {"etapes": [], "lignes": [b]}
     assert faire(service.lire, moi)["seances"] == [nouveau]
     faire(service.retirer_seance, moi, ident)
     assert faire(service.lire, moi)["seances"] == []
@@ -149,7 +149,7 @@ def test_seance_impossible_refusee(faire, moi, lignes):
         ("x", lignes[:1], "sieste", Introuvable),
     ):
         with pytest.raises(erreur):
-            faire(service.noter_seance, moi, titre, JOUR, choix, etape)
+            faire(service.noter_seance, moi, titre, JOUR, choix, [etape] if etape else ())
     assert faire(service.lire, moi)["seances"] == []
 
 
@@ -181,11 +181,19 @@ def test_supprimer_un_compte_efface_son_planning(faire, moi, modules, lignes, mo
     faire(comptes.creer_admin, SYSTEME, "autre@exemple.fr", "Autre", MDP, programme)
     faire(service.noter_partiel, moi, "x", JOUR, {modules["M01"]: 1})
     faire(service.noter_periode, moi, "stage", JOUR, JOUR, "moitie")
-    faire(service.noter_seance, moi, "x", JOUR, lignes[:2], "qcm")
+    faire(service.noter_seance, moi, "x", JOUR, lignes[:2], ["qcm"])
     faire(service.regler_rythmes, moi, {"normal": 20})
     faire(comptes.supprimer, SYSTEME, "admin@exemple.fr", config.supprimes)
     with base.lecture(moteur) as c:
-        for table in (t.partiel, t.partiel_module, t.periode, t.rythme_choisi, t.seance, t.seance_ligne):
+        for table in (
+            t.partiel,
+            t.partiel_module,
+            t.periode,
+            t.rythme_choisi,
+            t.seance,
+            t.seance_etape,
+            t.seance_ligne,
+        ):
             assert not c.scalar(sa.select(sa.func.count()).select_from(table)), table.name
 
 
@@ -223,6 +231,7 @@ def test_deux_comptes_ne_partagent_rien(config, admin, programme, modules, ligne
         avant = a.get(u).json()
         assert avant["partiels"][0]["modules"] == partiel["modules"] and len(avant["periodes"]) == 1
         assert avant["seances"][0]["lignes"] == lignes[:2]
+        assert avant["seances"][0]["etapes"] == ["qcm"]  # `etape` seul : l'interface d'avant
         vide = b.get(u).json()
         assert vide["partiels"] == vide["periodes"] == vide["seances"] == [] and items(vide)["normal"] == 30
         for chemin, corps in chemins.items():
@@ -231,3 +240,13 @@ def test_deux_comptes_ne_partagent_rien(config, admin, programme, modules, ligne
             assert b.post(f"{chemin}/retablir").status_code == 404
         assert a.get(u).json() == avant
         assert TestClient(app, headers=origine).get(u).status_code == 401
+
+
+def test_debut_des_revisions(faire, moi, modules):
+    a = modules["M01"]
+    ident = faire(service.noter_partiel, moi, "x", JOUR, {a: 1}, debut=JOUR - timedelta(days=9))
+    assert faire(service.lire, moi)["partiels"][0]["debut"] == JOUR - timedelta(days=9)
+    with pytest.raises(Invalide):
+        faire(service.noter_partiel, moi, "x", JOUR, {a: 1}, ident, JOUR)
+    faire(service.noter_partiel, moi, "x", JOUR, {a: 1}, ident)
+    assert faire(service.lire, moi)["partiels"][0]["debut"] is None

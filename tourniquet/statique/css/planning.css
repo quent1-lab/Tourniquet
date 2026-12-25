@@ -17,7 +17,10 @@
 .lesmods .titre{margin-bottom:6px}
 .idees .aide{margin:-6px 0 10px}
 .seance{background:var(--surface);border-radius:28px;padding:16px 20px 18px}
-.seance .aide{margin:-6px 0 10px}
+.afaire{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:0 0 12px}
+.afaire b{background:var(--encre);color:var(--surencre);border-radius:14px;padding:4px 13px;font-size:15px}
+.afaire .aide{margin-left:4px}
+.et.prevue{box-shadow:inset 0 0 0 2px var(--cadre4)}
 .seance .item:not(.fini){background:var(--fond)}
 .vise b{font:700 17px/1.15 var(--titre);display:block}
 .lesmods .mod{grid-template-columns:112px minmax(80px,1fr) 240px 96px}
@@ -48,6 +51,7 @@
 .fl button{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
 .fl button:disabled{opacity:.25;cursor:default}
 .fl svg{width:22px}
+.retour{flex:none;height:44px;padding:0 14px;border-radius:22px;background:var(--surface);font-weight:600}
 .tm{color:var(--doux)}
 .vc{flex:none;margin-left:auto}
 .vc button{padding:0 16px}
@@ -73,6 +77,8 @@
 .pts i.ok,.legende i.ok{background:var(--t3f,var(--trait));box-shadow:none}
 .hors{background:color-mix(in srgb,var(--surface) 45%,var(--fond))}
 .hors .hj b{color:var(--doux)}
+.autre{background:color-mix(in srgb,var(--cadre1) 62%,var(--surface))}
+.suivie .hj small{font-weight:700;font-size:14px;color:var(--encre)}
 .auj{box-shadow:inset 0 0 0 2.5px var(--encre)}
 .part{background:var(--encre);color:var(--surencre)}
 .part .hj b,.part .hj small{color:inherit}
@@ -162,6 +168,9 @@
   .planning{grid-template-columns:260px minmax(0,1fr);gap:18px}
   .tm{display:none}
   .fl h2{min-width:180px;font-size:22px}
+  .tc{gap:8px}
+  .ajout{padding:0 14px}
+  .ajout span{display:none}
 }
 /* Fenêtre étroite ou tablette : la page défile, la colonne de gauche reste collée en haut. */
 @media(min-width:760px) and (max-width:999px){
@@ -198,7 +207,9 @@
   .fl{width:100%;justify-content:space-between}
   .fl h2{font-size:24px}
   .tm{display:none}
-  .vc{margin:0;width:100%}
+  .vc{margin:0;flex:1}
+  .vc button{padding:0 8px}
+  .retour{padding:0 12px}
   .ajout{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:20;width:60px;height:60px;padding:0;border-radius:50%;justify-content:center;box-shadow:0 4px 16px #1b143040}
   .ajout span{display:none}
   .ajout svg{width:26px}
@@ -211,6 +222,8 @@
   .hj{flex-direction:column;gap:3px}
   .hj b{margin:0;font-size:16px}
   .hj small{display:none}
+  .suivie .hj small{display:block;font-size:13px;line-height:1.1}
+  .suivie .hj b{text-align:center}
   .hj em{font-size:13px;line-height:18px}
   .fa{padding:0 7px}
   .avecsc{grid-template-rows:86px repeat(var(--k),var(--haut)) 4px auto}

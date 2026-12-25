@@ -1,6 +1,6 @@
 import { evaluer } from '../actions.js';
 import { blocNotes } from '../composants/blocnotes.js';
-import { bilanSeance } from '../composants/calendrier.js';
+import { compteSeance, nomsEtapes } from '../composants/calendrier.js';
 import { detailOuvert, ouvrirDetail } from '../composants/detail.js';
 import { validerEtape } from '../composants/gestes.js';
 import { ligneItem, peindre } from '../composants/item.js';
@@ -93,14 +93,20 @@ export function dessiner() {
     if (clavier) $('.et:enabled', idees)?.focus({ preventScroll: true });
   }
 
+  /** Les étapes prévues ressortent sur la ligne ; les autres restent utilisables. */
+  function entourer(x, ligne) {
+    ligne.querySelectorAll('.et').forEach((b, rang) => b.classList.toggle('prevue', x.etapes.includes(R.etapes[rang].cle)));
+    return ligne;
+  }
   /** La séance du jour prend la place des propositions. Un item prévu deux fois ne s'affiche qu'une fois. */
   function carteSeance(x, dejaVus) {
     const aide = el('p', { class: 'aide', 'aria-live': 'polite' });
-    bilans.push(() => { aide.textContent = `${bilanSeance(x)}${x.par_assistant ? '. Préparée avec ton assistant.' : ''}`; });
+    bilans.push(() => { aide.textContent = `${compteSeance(x)}${x.par_assistant ? '. Préparée avec ton assistant.' : ''}`; });
     bilans.at(-1)();
     const lignes = x.items.filter(i => !dejaVus.has(i) && dejaVus.add(i));
-    return el('section', { class: 'seance' }, el('h2', {}, `Prévu aujourd’hui : ${x.titre}`), aide,
-      lignes.map(i => el('div', { class: 'pm', ...couleur(i.module) }, ligneItem(i, gestes, true))));
+    return el('section', { class: 'seance' }, el('h2', {}, `Prévu aujourd’hui : ${x.titre}`),
+      el('div', { class: 'afaire' }, nomsEtapes(x).map(nom => el('b', {}, nom)), aide),
+      lignes.map(i => el('div', { class: 'pm', ...couleur(i.module) }, entourer(x, ligneItem(i, gestes, true)))));
   }
 
   const bilans = [];

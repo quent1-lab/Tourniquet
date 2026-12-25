@@ -154,7 +154,8 @@ def _planning(c, acteur: Acteur):
         ).all()
     )
     for s in x["seances"]:
-        contenu = f"{etapes.get(s['etape'], 'Tour entier')} : {', '.join(noms[i] for i in s['lignes'])}"
+        prevues = ", ".join(etapes[e] for e in s["etapes"]) or "Tour entier"
+        contenu = f"{prevues} : {', '.join(noms[i] for i in s['lignes'])}"
         lignes.append(["Séance", s["titre"], s["jour"], None, None, contenu])
     colonnes = [("Type", 12), ("Nom", 24), ("Du", 12), ("Au", 12), ("Rythme", 12), ("Tours visés, items", 50)]
     return colonnes, sorted(lignes, key=lambda ligne: ligne[2])
