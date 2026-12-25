@@ -169,3 +169,17 @@ def test_une_erreur_de_base_ne_recopie_pas_les_textes(moteur, programme):
     with pytest.raises(sa.exc.IntegrityError) as e, base.ecriture(moteur) as c:
         suivi.ecrire_note(c, fantome, "confidence")
     assert "confidence" not in str(e.value)
+
+
+def test_un_geste_d_un_autre_compte_est_refuse(client):
+    """Deux onglets, deux personnes : ce que l'ancien onglet envoie ne va pas dans le compte ouvert depuis."""
+    connecter(client)
+    note = {"texte": "à moi"}
+    for compte, statut in (("alice%40exemple.fr", 409), ("admin%40exemple.fr", 201)):
+        r = client.post("/api/v1/suivi/notes", json=note, headers={"X-Compte": compte})
+        assert r.status_code == statut
+    assert client.post("/api/v1/suivi/notes", json=note).status_code == 201  # interface d'avant
+    assert (
+        client.get("/api/v1/suivi", headers={"X-Compte": "alice%40exemple.fr"}).json()["code"]
+        == "autre_compte"
+    )

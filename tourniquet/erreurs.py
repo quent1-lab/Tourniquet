@@ -17,6 +17,10 @@ class NonConnecte(Erreur):
     code = "non_connecte"
 
 
+class AutreCompte(Erreur):
+    code = "autre_compte"
+
+
 class Interdit(Erreur):
     code = "interdit"
 

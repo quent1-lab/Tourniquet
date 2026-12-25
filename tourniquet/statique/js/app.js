@@ -1,9 +1,9 @@
 import { enAttente } from './actions.js';
-import { lire, quandDeconnecte, quandReseau } from './api.js';
+import { lire, parlerPour, quandDeconnecte, quandReseau } from './api.js';
 import { fermerBarre } from './composants/barre.js';
 import { droits } from './composants/correction.js';
 import { detailOuvert } from './composants/detail.js';
-import { effacerCopie, garderCopie, lireCopie } from './copie.js';
+import { CLE, effacerCopie, garderCopie, lireCopie } from './copie.js';
 import { $, el, icone } from './dom.js';
 import * as accueil from './pages/accueil.js';
 import * as connexion from './pages/connexion.js';
@@ -40,11 +40,15 @@ function menu(courante) {
 
 async function lireSuivi() {
   if (suivi.R) return;
+  const email = etat.compte.email;
   await enAttente();
   try {
-    await suivi.charger();
+    const donnees = await suivi.telecharger();
+    if (etat?.compte?.email !== email) throw new Error('Le compte a changé.'); // la page suivante est déjà demandée
+    suivi.memoire.lu = Date.now();
+    suivi.installer(donnees);
   } catch (erreur) {
-    const copie = erreur.code === 'reseau' && lireCopie();
+    const copie = erreur.code === 'reseau' && etat?.compte?.email === email && lireCopie(email);
     if (!copie) throw erreur;
     suivi.installer(copie.donnees);
     return;
@@ -114,6 +118,7 @@ async function montrer(options) {
 
 function entrer(nouveau) {
   etat = nouveau;
+  parlerPour(etat.compte?.email);
   droits.admin = etat.compte?.role === 'admin';
   if (etat.compte) appliquerStyle(etat.compte.style);
 }
@@ -142,9 +147,23 @@ async function actualiser() {
   }
 }
 
-export async function demarrer() {
-  // Le jeton d'un lien reçu quitte aussitôt la barre d'adresse et l'historique.
-  const recu = location.hash.match(/^#lien=([\w-]+)$/);
+/** Tout ce que cet onglet et cet appareil savent de la personne, avant toute demande au serveur qui pourrait échouer. */
+function oublierTout() {
+  effacerCopie();
+  suivi.oublier();
+  etat = null;
+  passage++; // une page encore en préparation ne s'affichera pas
+  parlerPour(null);
+  nav.hidden = true;
+  vue.replaceChildren();
+}
+
+/** `sortie` : la personne vient de se déconnecter ou d'effacer son compte. */
+export async function demarrer({ sortie = false } = {}) {
+  if (sortie) oublierTout();
+  // Le jeton d'un lien reçu quitte aussitôt la barre d'adresse, même suivi d'un caractère collé par une messagerie.
+  // L'historique général du navigateur peut en garder l'adresse : c'est l'usage unique du lien qui protège.
+  const recu = location.hash.match(/^#lien=([\w-]*)/);
   if (recu) {
     history.replaceState(null, '', '/');
     return afficher(lien.pour(recu[1]));
@@ -155,7 +174,7 @@ export async function demarrer() {
     vue.replaceChildren(erreurVue(erreur));
     return;
   }
-  if (!etat.compte) effacerCopie();
+  if (!etat.compte || !lireCopie(etat.compte.email)) effacerCopie(); // jamais celle de quelqu'un d'autre
   suivi.oublier();
   fermerBarre();
   return etat.compte ? montrer() : afficher(connexion);
@@ -166,7 +185,7 @@ quandReseau(joint => {
   const bandeau = $('.horsligne');
   if (bandeau.hidden === joint) return;
   bandeau.hidden = joint;
-  const copie = !joint && lireCopie();
+  const copie = !joint && lireCopie(etat?.compte?.email);
   bandeau.textContent = joint ? '' : `Hors connexion${copie ? `, ${date(copie.le)}` : ''}`;
 });
 // Du jour même, l'heure de la copie ; sinon sa date.
@@ -175,6 +194,10 @@ const date = instant => (new Date(instant).toDateString() === new Date().toDateS
 // Un geste enregistré entre dans la copie un instant plus tard, avec ceux qui le suivent.
 let aGarder;
 addEventListener('enregistre', () => { clearTimeout(aGarder); aGarder = setTimeout(async () => { await enAttente(); garder(); }, 1000); });
+// Un autre onglet s'est déconnecté, ou a ouvert un autre compte : celui-ci suit.
+addEventListener('storage', e => {
+  if (e.key === CLE && etat?.compte && !lireCopie(etat.compte.email)) actualiser();
+});
 addEventListener('online', () => { if (etat?.compte) actualiser(); });
 teinterCadre();
 addEventListener('hashchange', () => {

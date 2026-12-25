@@ -45,7 +45,7 @@ function carteCompte(compte, demarrer) {
         } catch (erreur) {
           return barre(`Pas déconnecté. ${erreur.message}`);
         }
-        return demarrer();
+        return demarrer({ sortie: true });
       } }, 'Se déconnecter')),
     motDePasse);
 }
@@ -60,7 +60,7 @@ function carteDonnees(demarrer) {
       async envoyer(valeurs) {
         await enAttente();
         await envoyer('/profil/suppression', valeurs);
-        await demarrer();
+        await demarrer({ sortie: true });
       },
     }));
   return el('section', { class: 'carte' }, el('h2', {}, 'Mes données'),

@@ -1,6 +1,7 @@
 """Ce dont une route a besoin : la base, la configuration, l'acteur."""
 
 from typing import Annotated
+from urllib.parse import unquote
 
 import sqlalchemy as sa
 from fastapi import Depends, Path, Request, Response
@@ -10,6 +11,7 @@ from tourniquet.base import lecture
 from tourniquet.base.schema import ENTIER_MAX
 from tourniquet.comptes import service as comptes
 from tourniquet.config import Config
+from tourniquet.erreurs import AutreCompte
 from tourniquet.web.securite import adresse_ip
 
 
@@ -53,7 +55,12 @@ Ident = Annotated[int, Path(ge=1, le=ENTIER_MAX)]
 def _acteur(ctx: Ctx) -> Acteur:
     # Seul endroit où une requête devient un acteur ; un accès par jeton s'ajouterait ici.
     with lecture(ctx.moteur) as c:
-        return comptes.lire_session(c, ctx.jeton)[0]
+        acteur, compte = comptes.lire_session(c, ctx.jeton)
+    # Un onglet resté ouvert sur un autre compte dit pour qui il parle : son geste ne change pas de personne.
+    attendu = ctx.requete.headers.get("x-compte")
+    if attendu is not None and unquote(attendu) != compte["email"]:
+        raise AutreCompte("Un autre compte est ouvert dans ce navigateur.")
+    return acteur
 
 
 Connecte = Annotated[Acteur, Depends(_acteur)]

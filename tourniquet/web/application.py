@@ -35,6 +35,7 @@ STATUTS = {
     "interdit": 403,
     "introuvable": 404,
     "conflit": 409,
+    "autre_compte": 409,
     "trop_de_tentatives": 429,
 }
 
