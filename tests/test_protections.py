@@ -149,3 +149,16 @@ def test_l_historique_de_maitrise_garde_les_dernieres_evaluations(moteur, admin,
         restes = c.execute(sa.select(m.ligne_id, m.niveau_id).order_by(m.id)).all()
     assert [r.niveau_id for r in restes if r.ligne_id == items[0]] == [niveaux[n % 2].id for n in range(5, 9)]
     assert sum(r.ligne_id == items[1] for r in restes) == 1
+
+
+def test_le_bloc_notes_est_borne_en_volume(moteur, admin, programme, monkeypatch):
+    """Tout le bloc-notes part en une réponse : c'est son volume qui pèse sur la mémoire, pas le nombre."""
+    moi = Acteur(admin, "membre", programme)
+    monkeypatch.setattr(suivi, "BLOC_NOTES_MAX", 100, raising=False)
+    with base.ecriture(moteur) as c:
+        ident = suivi.ecrire_note(c, moi, "x" * 60)
+        autre = suivi.ecrire_note(c, moi, "y" * 40)
+        suivi.ecrire_note(c, moi, "z" * 60, ident)  # la note remplacée ne compte pas deux fois
+        for remplace in (None, autre):
+            with pytest.raises(Invalide):
+                suivi.ecrire_note(c, moi, "x" * 41, remplace)

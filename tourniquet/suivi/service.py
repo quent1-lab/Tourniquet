@@ -17,6 +17,7 @@ REMARQUE_MAX, NOTE_MAX = 2000, 5000
 REPENTIR = timedelta(days=1)  # une note retirée reste récupérable ce temps-là
 # Lignes par personne, bien au-delà de l'usage : un seul compte ne doit pas pouvoir remplir le disque.
 PLAFONDS = {"bloc_note": 1000, "note_annale": 2000, "partiel": 200, "periode": 200, "seance": 1000}
+BLOC_NOTES_MAX = 500_000  # caractères en tout : le bloc-notes se lit d'un seul bloc
 HISTORIQUE = 50  # évaluations gardées par item, les plus récentes
 
 
@@ -77,8 +78,18 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     }
 
 
+def _effacer_retirees(c, acteur: Acteur, table: sa.Table) -> None:
+    c.execute(
+        table.delete().where(
+            table.c.utilisateur_id == acteur.utilisateur_id,
+            table.c.supprime_le < t.maintenant() - REPENTIR,
+        )
+    )
+
+
 def verifier_place(c, acteur: Acteur, table: sa.Table) -> None:
     """À appeler avant un ajout. Ce qui est retiré depuis moins d'un jour compte encore."""
+    _effacer_retirees(c, acteur, table)
     maximum = PLAFONDS[table.name]
     nombre = sa.select(sa.func.count()).where(table.c.utilisateur_id == acteur.utilisateur_id)
     if c.scalar(nombre) >= maximum:
@@ -379,11 +390,7 @@ def marquer(c, acteur: Acteur, table: sa.Table, ident: int, retiree: bool, porte
     """Retire ou rétablit une ligne personnelle ; celles retirées depuis plus d'un jour s'effacent."""
     acteur.exiger(portee)
     x = table.c
-    c.execute(
-        table.delete().where(
-            x.utilisateur_id == acteur.utilisateur_id, x.supprime_le < t.maintenant() - REPENTIR
-        )
-    )
+    _effacer_retirees(c, acteur, table)
     fait = c.execute(
         table.update()
         .where(x.id == ident, x.utilisateur_id == acteur.utilisateur_id)
@@ -449,6 +456,14 @@ def ecrire_note(c, acteur: Acteur, texte: str, ident: int | None = None) -> int:
     b, maintenant = t.bloc_note.c, t.maintenant()
     if ident is None:
         verifier_place(c, acteur, t.bloc_note)
+    autres = sa.select(sa.func.coalesce(sa.func.sum(sa.func.length(b.texte)), 0)).where(
+        b.utilisateur_id == acteur.utilisateur_id, b.id != (ident or 0)
+    )
+    if c.scalar(autres) + len(texte) > BLOC_NOTES_MAX:
+        raise Invalide(
+            "Ton bloc-notes est plein : retire d'anciennes notes, la place se libère un jour après."
+        )
+    if ident is None:
         return c.execute(
             t.bloc_note.insert()
             .values(
