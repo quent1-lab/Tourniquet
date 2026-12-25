@@ -1,9 +1,11 @@
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter
-from pydantic import BaseModel, Field
+from fastapi import APIRouter, Depends, Request
+from pydantic import BaseModel, Field, ValidationError
+from starlette.concurrency import run_in_threadpool
 
 from tourniquet.base import ecriture, lecture
+from tourniquet.erreurs import Invalide
 from tourniquet.profil import service as profil
 from tourniquet.programme import corrections, importation, service
 from tourniquet.web.contexte import Connecte, Ctx
@@ -19,6 +21,20 @@ class Simulation(BaseModel):
 
 class Application(Simulation):
     empreinte: str = Field(max_length=64)
+
+
+def _envoye(modele: type[BaseModel]):
+    """Un fichier de programme est gros : il ne se lit qu'une fois l'administration reconnue."""
+
+    async def lire(requete: Request, acteur: Connecte):
+        acteur.exiger_admin()
+        corps = await requete.body()
+        try:
+            return await run_in_threadpool(modele.model_validate_json, corps)
+        except ValidationError:
+            raise Invalide("Requête mal formée.") from None
+
+    return Depends(lire)
 
 
 class Item(BaseModel):
@@ -48,7 +64,9 @@ def programmes(acteur: Connecte, ctx: Ctx):
 
 
 @routes.post("/admin/programmes/{programme_id}/simulation")
-def simulation(programme_id: str, corps: Simulation, acteur: Connecte, ctx: Ctx):
+def simulation(
+    programme_id: str, corps: Annotated[Simulation, _envoye(Simulation)], acteur: Connecte, ctx: Ctx
+):
     with lecture(ctx.moteur) as c:
         return importation.simuler(
             c, acteur, programme_id, corps.fichier, corps.rattachements, corps.ecraser
@@ -56,7 +74,9 @@ def simulation(programme_id: str, corps: Simulation, acteur: Connecte, ctx: Ctx)
 
 
 @routes.post("/admin/programmes/{programme_id}/import")
-def application(programme_id: str, corps: Application, acteur: Connecte, ctx: Ctx):
+def application(
+    programme_id: str, corps: Annotated[Application, _envoye(Application)], acteur: Connecte, ctx: Ctx
+):
     with ecriture(ctx.moteur) as c:
         return importation.appliquer(
             c, acteur, programme_id, corps.fichier, corps.empreinte, corps.rattachements, corps.ecraser
