@@ -41,6 +41,9 @@ def _controler(fichier: Path) -> str:
                 raise Invalide("La sauvegarde est abîmée.")
             if b.execute("PRAGMA foreign_key_check").fetchone():
                 raise Invalide("La sauvegarde contient des références rompues.")
+            # Le site n'en crée aucun : un déclencheur agirait pendant la restauration.
+            if b.execute("SELECT 1 FROM sqlite_master WHERE type IN ('trigger', 'view')").fetchone():
+                raise Invalide("La sauvegarde contient des éléments étrangers au site.")
             version = b.execute("SELECT version_num FROM alembic_version").fetchone()
     except sqlite3.DatabaseError as e:
         raise Invalide(f"Ce fichier n'est pas une sauvegarde lisible ({e}).") from None

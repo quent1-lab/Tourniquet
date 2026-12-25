@@ -1,6 +1,7 @@
 import sqlite3
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -282,3 +283,12 @@ def test_migration_0008_garde_les_seances(moteur, config, admin, programme):
         assert c.scalar(sa.select(sa.func.count()).select_from(t.seance_ligne)) == 2
         assert "AUTOINCREMENT" in c.scalar(sa.text("SELECT sql FROM sqlite_master WHERE name = 'seance'"))
     m.dispose()
+
+
+def test_une_sauvegarde_avec_un_declencheur_est_refusee(moteur, config, admin):
+    copie = sauvegarde.sauvegarder(config)
+    with closing(sqlite3.connect(copie)) as b:
+        b.execute("CREATE TRIGGER intrus AFTER DELETE ON session BEGIN SELECT 1; END")
+        b.commit()
+    with pytest.raises(Invalide):
+        sauvegarde.restaurer(config, copie, forcer=True)
