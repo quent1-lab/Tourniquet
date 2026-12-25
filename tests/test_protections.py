@@ -162,3 +162,10 @@ def test_le_bloc_notes_est_borne_en_volume(moteur, admin, programme, monkeypatch
         for remplace in (None, autre):
             with pytest.raises(Invalide):
                 suivi.ecrire_note(c, moi, "x" * 41, remplace)
+
+
+def test_une_erreur_de_base_ne_recopie_pas_les_textes(moteur, programme):
+    fantome = Acteur("inconnu", "membre", programme)
+    with pytest.raises(sa.exc.IntegrityError) as e, base.ecriture(moteur) as c:
+        suivi.ecrire_note(c, fantome, "confidence")
+    assert "confidence" not in str(e.value)

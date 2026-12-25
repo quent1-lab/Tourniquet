@@ -18,9 +18,10 @@ MIGRATIONS = Path(__file__).parent / "migrations"
 
 
 def creer_moteur(url: str, cles_etrangeres: bool = True) -> sa.Engine:
+    # `hide_parameters` : une erreur de la base va au journal, pas les textes qu'on y écrivait.
     adresse = sa.make_url(url)
     if adresse.get_backend_name() != "sqlite":
-        moteur = sa.create_engine(adresse, pool_pre_ping=True)
+        moteur = sa.create_engine(adresse, pool_pre_ping=True, hide_parameters=True)
 
         @sa.event.listens_for(moteur, "begin")
         def _une_ecriture_a_la_fois(connexion):
@@ -31,7 +32,7 @@ def creer_moteur(url: str, cles_etrangeres: bool = True) -> sa.Engine:
         return moteur
     if adresse.database:
         Path(adresse.database).parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-    moteur = sa.create_engine(adresse, connect_args={"timeout": 10})
+    moteur = sa.create_engine(adresse, connect_args={"timeout": 10}, hide_parameters=True)
 
     @sa.event.listens_for(moteur, "connect")
     def _reglages(brute, _):
