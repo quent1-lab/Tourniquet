@@ -24,7 +24,7 @@ from tourniquet.web import (
     routes_programme,
     routes_suivi,
 )
-from tourniquet.web.securite import proteger, trop_long
+from tourniquet.web.securite import proteger, trop_lent, trop_long
 
 STATIQUE = Path(__file__).parent.parent / "statique"
 # Le type du fichier d'installation manque à certains systèmes.
@@ -93,6 +93,10 @@ def creer_app(config: Config | None = None) -> FastAPI:
     def _mal_formee(_: Request, __: RequestValidationError):
         # Sans le détail : il recopierait le mot de passe envoyé.
         return JSONResponse({"code": "invalide", "message": "Requête mal formée."}, 422)
+
+    @app.exception_handler(408)
+    def _trop_lent(_: Request, __: Exception):
+        return trop_lent()
 
     @app.exception_handler(413)
     def _trop_long(_: Request, __: Exception):

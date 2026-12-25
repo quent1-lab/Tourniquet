@@ -1,10 +1,12 @@
 """Protections communes à toutes les requêtes."""
 
+import asyncio
 import logging
 
 from fastapi import Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.exceptions import HTTPException
+from starlette.requests import ClientDisconnect
 
 from tourniquet.config import Config
 
@@ -23,6 +25,7 @@ SANS_EFFET = {"GET", "HEAD", "OPTIONS"}
 ENTREE_ASSISTANT = "/mcp"
 # Un corps JSON prend en mémoire jusqu'à trente fois sa taille : au-delà de ces bornes, il n'est pas lu.
 CORPS_MAX = 256 * 1024
+RECEPTION_MAX = 30  # secondes pour recevoir tout un envoi
 FICHIERS, FICHIER_MAX = "/api/v1/admin/programmes/", 2 * 1024 * 1024  # lus une fois l'identité contrôlée
 
 
@@ -46,7 +49,7 @@ def meme_origine(requete: Request, config: Config) -> bool:
 
 
 class CorpsBorne:
-    """Refuse un corps trop long, d'après sa longueur annoncée, sinon d'après ce qui arrive."""
+    """Refuse un corps trop lent, ou trop long d'après sa longueur annoncée, sinon d'après ce qui arrive."""
 
     def __init__(self, app):
         self.app = app
@@ -58,17 +61,28 @@ class CorpsBorne:
         annoncee = dict(scope["headers"]).get(b"content-length", b"")
         if annoncee.isdigit() and int(annoncee) > maximum:
             return await trop_long()(scope, receive, send)
-        recu = 0
+        recu, suite, limite = 0, True, asyncio.get_running_loop().time() + RECEPTION_MAX
 
         async def recevoir():
-            nonlocal recu
-            message = await receive()
+            nonlocal recu, suite
+            if not suite:  # tout est reçu : il ne reste qu'à attendre un départ
+                return await receive()
+            try:
+                async with asyncio.timeout_at(limite):
+                    message = await receive()
+            except TimeoutError:
+                raise HTTPException(408) from None
+            suite = message.get("more_body", False)
             recu += len(message.get("body", b""))
             if recu > maximum:
                 raise HTTPException(413)
             return message
 
         await self.app(scope, recevoir, send)
+
+
+def trop_lent() -> JSONResponse:
+    return JSONResponse({"code": "trop_lent", "message": "Cet envoi n'est pas arrivé à temps."}, 408)
 
 
 def trop_long() -> JSONResponse:
@@ -85,6 +99,8 @@ def proteger(app, config: Config) -> None:
         else:
             try:
                 reponse = await suite(requete)
+            except ClientDisconnect:
+                reponse = Response(status_code=400)  # personne ne la lira
             except Exception:
                 journal.exception("Demande en échec : %s %s", requete.method, requete.url.path)
                 message = "Le serveur a rencontré une erreur."
