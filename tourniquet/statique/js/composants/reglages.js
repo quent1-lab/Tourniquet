@@ -13,14 +13,20 @@ const carte = (titre, aide, ...contenu) =>
   el('section', { class: 'carte' }, el('h2', {}, titre), el('p', { class: 'aide' }, aide), contenu);
 const rangee = (nom, commande) => el('div', { class: 'reg' }, nom && el('span', {}, nom), commande);
 
+/** Repliée : on choisit son style une fois. Le nom du style en cours reste lisible sans l'ouvrir. */
 export function carteStyle(profil) {
-  return carte('Style', 'Change le fond, les modules et le bloc-notes, sur tous tes appareils.',
+  const courant = el('span');
+  const nommer = () => { courant.textContent = profil.styles.find(({ cle }) => cle === styleCourant())?.nom ?? ''; };
+  nommer();
+  return el('details', { class: 'carte pliable' }, el('summary', {}, el('h2', {}, 'Style'), courant, icone('apres')),
+    el('p', { class: 'aide' }, 'Change le fond, les modules et le bloc-notes, sur tous tes appareils.'),
     el('div', { class: 'styles', role: 'radiogroup', 'aria-label': 'Style' }, profil.styles.map(({ cle, nom }) =>
       el('label', { class: 'apercu', 'data-style': cle },
         el('input', { type: 'radio', name: 'style', value: cle, checked: styleCourant() === cle, onchange() {
           const avant = styleCourant();
           appliquerStyle(cle);
-          choisirStyle(cle, () => appliquerStyle(avant));
+          nommer();
+          choisirStyle(cle, () => { appliquerStyle(avant); nommer(); });
         } }),
         el('span', { class: 'teintes', 'aria-hidden': 'true' },
           MODULES_APERCU.map(t => el('i', { class: 'pm', variables: { '--mh': t } })), el('i', { class: 'mes' }), el('i', { class: 'bla' })),
