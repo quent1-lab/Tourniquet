@@ -1,11 +1,14 @@
 """Protections communes à toutes les requêtes."""
 
+import logging
+
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from tourniquet.config import Config
 
+journal = logging.getLogger(__name__)
 CSP = "; ".join(
     [
         "default-src 'self'",
@@ -80,7 +83,12 @@ def proteger(app, config: Config) -> None:
         if requete.method not in SANS_EFFET and not meme_origine(requete, config):
             reponse = JSONResponse({"code": "origine", "message": "Requête refusée."}, 403)
         else:
-            reponse = await suite(requete)
+            try:
+                reponse = await suite(requete)
+            except Exception:
+                journal.exception("Demande en échec : %s %s", requete.method, requete.url.path)
+                message = "Le serveur a rencontré une erreur."
+                reponse = JSONResponse({"code": "panne", "message": message}, 500)
         entetes = reponse.headers
         entetes["Content-Security-Policy"] = CSP
         entetes["X-Content-Type-Options"] = "nosniff"

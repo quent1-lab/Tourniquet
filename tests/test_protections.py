@@ -183,3 +183,19 @@ def test_un_geste_d_un_autre_compte_est_refuse(client):
         client.get("/api/v1/suivi", headers={"X-Compte": "alice%40exemple.fr"}).json()["code"]
         == "autre_compte"
     )
+
+
+def test_une_panne_garde_les_protections_et_ne_dit_rien(moteur, config, admin, monkeypatch):
+    app = creer_app(config)
+
+    @app.get("/api/v1/panne")
+    def panne():
+        raise ValueError("détail interne")
+
+    with TestClient(app, raise_server_exceptions=False) as c:
+        r = c.get("/api/v1/panne")
+    assert r.status_code == 500
+    assert "Content-Security-Policy" in r.headers
+    assert r.headers["Cache-Control"] == "no-store"
+    assert r.json()["code"] == "panne"
+    assert "interne" not in r.text
