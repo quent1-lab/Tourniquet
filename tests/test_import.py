@@ -7,7 +7,7 @@ from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.erreurs import Conflit, Interdit, Invalide
 from tourniquet.programme import importation, service
-from tourniquet.programme.fichier import page_lisa
+from tourniquet.programme.fichier import lire, page_lisa
 
 
 def lignes(moteur):
@@ -154,3 +154,10 @@ def test_page_lisa():
     for lien in ("javascript:alert(1)", "https://ailleurs.fr/lisa/X", "http://livret.uness.fr/lisa/X"):
         with pytest.raises(Invalide):
             page_lisa(lien)
+
+
+@pytest.mark.parametrize("champ, valeur", [("libelle", "\ud800"), ("lien_lisa", "https://[x/lisa/a")])
+def test_un_texte_ou_un_lien_illisible_est_refuse(fichier, champ, valeur):
+    fichier["semestres"][0]["modules"][0]["items"][0][champ] = valeur
+    with pytest.raises(Invalide):
+        lire(fichier)

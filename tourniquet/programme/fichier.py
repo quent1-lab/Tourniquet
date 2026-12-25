@@ -28,6 +28,8 @@ def _texte(objet: dict, cle: str, ou: str, maximum: int, requis: bool = False) -
     if not isinstance(valeur, str):
         raise Invalide(f"{ou} : « {cle} » doit être un texte.")
     valeur = unicodedata.normalize("NFC", " ".join(valeur.split()))
+    if not valeur.isascii() and any("\ud800" <= x <= "\udfff" for x in valeur):
+        raise Invalide(f"{ou} : « {cle} » contient un caractère illisible.")
     if len(valeur) > maximum:
         raise Invalide(f"{ou} : « {cle} » dépasse {maximum} caractères.")
     return valeur
@@ -58,7 +60,10 @@ def page_lisa(lien: str | None, ou: str = "Lien") -> str | None:
     """Nom de la fiche seul : l'adresse du site LISA change d'une année à l'autre."""
     if not lien:
         return None
-    morceaux = urlsplit(lien)
+    try:
+        morceaux = urlsplit(lien)
+    except ValueError:
+        raise Invalide(f"{ou} : lien LISA non reconnu ({lien[:80]}).") from None
     if not morceaux.scheme and not morceaux.netloc and "/lisa/" not in lien:
         return unicodedata.normalize("NFC", unquote(lien))
     trouve = re.fullmatch(r"/lisa/(?:\d{4}/)?(.+)", morceaux.path)
