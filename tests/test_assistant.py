@@ -15,9 +15,12 @@ from tourniquet.base import schema as t
 from tourniquet.comptes import service as comptes
 from tourniquet.erreurs import Interdit, Invalide, NonConnecte
 from tourniquet.planning import service as planning
+from tourniquet.programme import sdd
+from tourniquet.programme import service as programmes
 from tourniquet.suivi import service as suivi
 from tourniquet.web import creer_app, routes_assistant
 
+SDD = {"verifier_sdd", "importer_sdd"}
 META = {
     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
     "io.modelcontextprotocol/clientCapabilities": {},
@@ -49,12 +52,12 @@ def appeler(faire, moi, client):
     """Un outil appelé comme le ferait un assistant. Rend le résultat, ou l'erreur en texte."""
     cles = {}
 
-    def _appeler(outil, droits="cocher", textes=False, **arguments):
-        if (droits, textes) not in cles:
-            cles[droits, textes] = faire(acces.creer, moi, "Essai", droits, textes)
+    def _appeler(outil, droits="cocher", textes=False, sdd=False, **arguments):
+        if (droits, textes, sdd) not in cles:
+            cles[droits, textes, sdd] = faire(acces.creer, moi, "Essai", droits, textes, sdd)
         corps = {"jsonrpc": "2.0", "id": 1, "method": "tools/call"}
         corps["params"] = {"name": outil, "arguments": arguments}
-        r = client.post("/mcp", json=corps, headers=porteur(cles[droits, textes])).json()
+        r = client.post("/mcp", json=corps, headers=porteur(cles[droits, textes, sdd])).json()
         if "error" in r:
             return r["error"]["message"]
         texte = r["result"]["content"][0]["text"]
@@ -207,17 +210,18 @@ def test_porte_fermee(client, faire, moi, monkeypatch):
 
 
 def test_outils_selon_les_droits(client, faire, moi, appeler):
-    def noms(droits, textes=False):
-        cle = faire(acces.creer, moi, "x", droits, textes)
+    def noms(droits, textes=False, sdd=False):
+        cle = faire(acces.creer, moi, "x", droits, textes, sdd)
         r = client.post(
             "/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, headers=porteur(cle)
         )
         return {o["name"]: o for o in r.json()["result"]["tools"]}
 
     lire, preparer, cocher = noms("lire"), noms("preparer"), noms("cocher")
-    assert set(lire) < set(preparer) < set(cocher) == set(OUTILS) - {"bloc_notes"}
+    assert set(lire) < set(preparer) < set(cocher) == set(OUTILS) - {"bloc_notes", *SDD}
     assert all(o["annotations"]["readOnlyHint"] for o in lire.values())
     assert set(noms("lire", True)) - set(lire) == {"bloc_notes"}
+    assert set(noms("lire", sdd=True)) - set(lire) == SDD
     seance = {"titre": "x", "jour": "2026-12-24", "items": ["x"]}
     assert "non permis" in appeler("prevoir_seance", "lire", **seance)
     assert "non permis" in appeler("valider_etape", "preparer", item="x", etape="fiche", tour=1)
@@ -309,6 +313,40 @@ def test_textes_seulement_si_permis(faire, moi, appeler):
     assert "remarque" not in appeler("chercher_items", nombre=1)["resultats"][0]
     assert appeler("chercher_items", textes=True, nombre=1)["resultats"][0]["remarque"] == "à revoir"
     assert appeler("bloc_notes", textes=True)["notes"][0]["texte"] == "acheter des feutres"
+
+
+def test_importer_des_sdd(faire, moi, appeler, moteur):
+    def sdd_du_programme():
+        return {x["numero"]: x["libelle"] for x in faire(programmes.lire, moi)["ecos"]["sdd"]}
+
+    liste = "Module 1\n14 - Perdre ses clés\n17 - Dormir debout\nligne perdue"
+    for outil in SDD:
+        assert "non permis" in appeler(outil, liste=liste, empreinte="x")
+    vu = appeler("verifier_sdd", "lire", sdd=True, liste=liste)
+    assert vu["modules"][0]["ajouts"] == [14, 17] and vu["ignorees"] == ["ligne perdue"]
+    assert sdd_du_programme() == {}  # vérifier n'écrit rien
+    autre = liste + "\n18 - Café froid"
+    refus = appeler("importer_sdd", "lire", sdd=True, liste=autre, empreinte=vu["empreinte"])
+    assert "Vérifie de nouveau" in refus and sdd_du_programme() == {}
+    appeler("importer_sdd", "lire", sdd=True, liste=liste, empreinte=vu["empreinte"])
+    assert sdd_du_programme() == {14: "Perdre ses clés", 17: "Dormir debout"}
+    assert "Commence par" in appeler("verifier_sdd", "lire", sdd=True, liste="14 - Perdre ses clés")
+
+
+def test_importer_des_sdd_reste_a_l_administration(faire, moi, programme):
+    cle = faire(acces.creer, moi, "x", "cocher", True, True)
+    assistant = faire(acces.ouvrir, cle)[0]
+    faire(sdd.simuler, assistant, programme, "Module 1\n14 - A")
+    for action in (comptes.lister, programmes.lister):  # ce droit n'ouvre rien d'autre
+        with pytest.raises(Interdit):
+            faire(action, assistant)
+    sans = faire(acces.ouvrir, faire(acces.creer, moi, "x", "cocher", True))[0]
+    with pytest.raises(Interdit):
+        faire(sdd.simuler, sans, programme, "Module 1\n14 - A")
+    # Le rôle se relit à chaque demande : redevenu simple membre, la clé perd ce droit.
+    faire(lambda c: c.execute(t.utilisateur.update().values(role="membre")))
+    with pytest.raises(Interdit):
+        faire(sdd.simuler, faire(acces.ouvrir, cle)[0], programme, "Module 1\n14 - A")
 
 
 def test_demandes_impossibles_expliquees(appeler):

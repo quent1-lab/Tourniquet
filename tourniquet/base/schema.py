@@ -262,6 +262,8 @@ acces = sa.Table(
     sa.Column("nom", sa.String(60), nullable=False),
     sa.Column("droits", sa.String(20), nullable=False),
     sa.Column("textes", sa.Boolean(create_constraint=False), nullable=False),  # remarques et bloc-notes
+    # Importer les SDD du programme : administration seulement.
+    sa.Column("sdd", sa.Boolean(create_constraint=False), nullable=False, server_default=sa.false()),
     sa.Column("cree_le", Instant, nullable=False),
     sa.Column("expire_le", Instant, nullable=False),
     sa.Column("utilise_le", Instant),

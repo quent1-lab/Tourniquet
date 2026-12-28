@@ -14,6 +14,7 @@ from tourniquet.base import schema as t
 from tourniquet.erreurs import Introuvable, Invalide
 from tourniquet.planning import service as planning
 from tourniquet.profil import service as profil
+from tourniquet.programme import sdd
 from tourniquet.programme import service as programmes
 from tourniquet.suivi import service as suivi
 
@@ -374,6 +375,34 @@ def noter_maitrise(c, acteur: Acteur, d: Maitrise) -> dict:
     return {"fait": True}
 
 
+# --- Importer les SDD : administration, dans le programme de la personne ---
+
+
+class ListeSdd(Demande):
+    liste: str = Field(
+        max_length=sdd.TEXTE_MAX,
+        description="Un titre par module, « Module 3 », puis une SDD par ligne : « 14 - Constipation »",
+    )
+
+
+class ImportSdd(ListeSdd):
+    empreinte: str = Field(max_length=64, description="Celle rendue par verifier_sdd pour cette même liste")
+
+
+def _programme(acteur: Acteur) -> str:
+    if not acteur.programme_id:
+        raise Invalide("Ce compte n'a pas de programme.")
+    return acteur.programme_id
+
+
+def verifier_sdd(c, acteur: Acteur, d: ListeSdd) -> dict:
+    return sdd.simuler(c, acteur, _programme(acteur), d.liste)
+
+
+def importer_sdd(c, acteur: Acteur, d: ImportSdd) -> dict:
+    return sdd.appliquer(c, acteur, _programme(acteur), d.liste, d.empreinte)
+
+
 # --- Catalogue ---
 
 
@@ -400,7 +429,8 @@ class Outil:
             "annotations": {
                 "readOnlyHint": not self.ecrit,
                 "destructiveHint": self.remplace,
-                "idempotentHint": not self.ecrit or self.demande in (Rythme, Retrait, Etape, Maitrise),
+                "idempotentHint": not self.ecrit
+                or self.demande in (Rythme, Retrait, Etape, Maitrise, ImportSdd),
                 "openWorldHint": False,
             },
         }
@@ -503,6 +533,25 @@ OUTILS = {
             "Change le niveau de maîtrise d'un item, tel que la personne l'estime.",
             _C,
             Maitrise,
+            True,
+            True,
+        ),
+        Outil(
+            verifier_sdd,
+            "Vérifier une liste de SDD",
+            "Dit ce qu'une liste de situations de départ (ECOS) changerait dans le programme, sans rien "
+            "écrire : ajouts, retraits, libellés changés, SDD archivées, lignes ignorées. Pour un module "
+            "cité, la liste remplace la sienne : elle doit être complète. Les autres ne changent pas.",
+            sdd.IMPORTER,
+            ListeSdd,
+        ),
+        Outil(
+            importer_sdd,
+            "Importer une liste de SDD",
+            "Applique une liste passée par verifier_sdd, pour tous les étudiants du programme. Montre "
+            "d'abord à la personne ce qui change, et attends son accord.",
+            sdd.IMPORTER,
+            ImportSdd,
             True,
             True,
         ),

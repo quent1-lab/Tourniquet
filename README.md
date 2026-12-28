@@ -65,7 +65,7 @@ Le site garde sur l'appareil ses propres fichiers et la dernière copie du suivi
 
 Un assistant qui parle le protocole MCP peut lire le suivi et préparer le planning : « où en suis-je en cardiologie ? », « prévois-moi trois séances de QCM avant mercredi ». La carte Assistant du profil crée un accès et donne la commande à coller. Pour l'instant, seuls les comptes d'administration la voient, le temps de l'éprouver.
 
-On choisit ce que l'accès permet : lire, lire et préparer le planning, ou aussi valider des étapes. Les remarques et le bloc-notes restent à part, car ce que l'assistant lit part chez son fournisseur. Aucun accès ne touche au compte, aux réglages du profil, aux ajouts groupés ni à l'administration. Il dure un an et se retire à tout moment ; changer de mot de passe les retire tous.
+On choisit ce que l'accès permet : lire, lire et préparer le planning, ou aussi valider des étapes. Les remarques et le bloc-notes restent à part, car ce que l'assistant lit part chez son fournisseur. Une autre case, réservée à l'administration, permet d'importer les listes de SDD : l'assistant montre d'abord ce qui changerait, puis applique exactement cette liste. En dehors de cela, aucun accès ne touche au compte, aux réglages du profil, aux ajouts groupés ni à l'administration. Il dure un an et se retire à tout moment ; changer de mot de passe les retire tous.
 
 Le point d'entrée est `/mcp`, avec la clé dans l'en-tête `Authorization: Bearer`. Les assistants qui exigent une connexion OAuth ne peuvent pas encore s'y relier. L'objectif de la semaine se calcule à l'écran, l'assistant ne le voit pas : il connaît les partiels, les tours restants et les rythmes.
 

@@ -22,6 +22,7 @@ class Acces(BaseModel):
     nom: str = Field(max_length=200)
     droits: str = Field(max_length=20)
     textes: bool = False
+    sdd: bool = False
 
 
 @routes.get("")
@@ -33,7 +34,7 @@ def lister(acteur: Connecte, ctx: Ctx):
 @routes.post("", status_code=201)
 def creer(corps: Acces, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
-        cle = acces.creer(c, acteur, corps.nom, corps.droits, corps.textes)
+        cle = acces.creer(c, acteur, corps.nom, corps.droits, corps.textes, corps.sdd)
     return {"cle": cle, "adresse": ctx.config.adresse + ENTREE_ASSISTANT}
 
 

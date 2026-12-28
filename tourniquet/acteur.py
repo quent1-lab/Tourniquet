@@ -31,7 +31,7 @@ class Acteur:
         if not self.peut(portee):
             raise Interdit("Cet accès ne permet pas cette action.")
 
-    def exiger_admin(self) -> None:
-        self.exiger("administration")
+    def exiger_admin(self, portee: str = "administration") -> None:
+        self.exiger(portee)
         if self.role != "admin":
             raise Interdit("Réservé à l'administration.")

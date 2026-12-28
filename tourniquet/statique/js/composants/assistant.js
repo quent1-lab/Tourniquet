@@ -18,9 +18,9 @@ const commande = ({ adresse, cle }) =>
 const droit = (type, attributs, nom, aide) => el('label', { class: 'droit' }, el('input', { type, ...attributs }),
   el('span', {}, el('b', {}, nom), el('small', {}, aide)));
 
-function resume({ droits, textes, expire_le: fin, utilise_le: vu }) {
+function resume({ droits, textes, sdd, expire_le: fin, utilise_le: vu }) {
   const jour = quand(fin).toLowerCase();
-  return [DROITS.find(([cle]) => cle === droits)[3] + (textes ? ', remarques et bloc-notes' : ''),
+  return [DROITS.find(([cle]) => cle === droits)[3] + (textes ? ', remarques et bloc-notes' : '') + (sdd ? ', import des SDD' : ''),
     vu ? `utilisé : ${quand(vu).toLowerCase()}` : 'pas encore utilisé',
     new Date(fin) > Date.now() ? `valable jusqu’au ${jour}` : 'arrivé à échéance'].join(', ');
 }
@@ -63,10 +63,11 @@ export async function carteAssistant() {
       el('fieldset', { class: 'droits' }, el('legend', {}, 'Il peut'),
         DROITS.map(([cle, nom, aide]) => droit('radio', { name: 'droits', value: cle, checked: cle === PROPOSE }, nom, aide))),
       droit('checkbox', { name: 'textes' }, 'Lire aussi mes remarques et mon bloc-notes', 'Ces textes sont envoyés au service de l’assistant'),
+      droit('checkbox', { name: 'sdd' }, 'Importer des SDD', 'Change la liste de tous les étudiants de ton programme'),
     ],
     bouton: 'Créer l’accès',
     async envoyer(v, form) {
-      const acces = await envoyer('/acces', { nom: v.nom, droits: v.droits, textes: Boolean(v.textes) });
+      const acces = await envoyer('/acces', { nom: v.nom, droits: v.droits, textes: Boolean(v.textes), sdd: Boolean(v.sdd) });
       form.reset();
       basculer(false);
       montrer(acces);

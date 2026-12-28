@@ -16,6 +16,7 @@ from tourniquet.base import schema as t
 from tourniquet.erreurs import Conflit, Invalide
 from tourniquet.programme import service
 
+IMPORTER = "sdd:importer"
 TEXTE_MAX = 200_000
 LIBELLE_MAX = 500
 _MODULE = re.compile(r"^\D{0,40}?\bmodule\s+(\d{1,3})\b\W*$", re.IGNORECASE)
@@ -133,14 +134,14 @@ def _preparer(c, programme_id: str, texte: str) -> tuple[dict, dict, dict, dict]
 
 
 def simuler(c: sa.Connection, acteur: Acteur, programme_id: str, texte: str) -> dict:
-    acteur.exiger_admin()
+    acteur.exiger_admin(IMPORTER)
     service.verifier(c, programme_id)
     return _preparer(c, programme_id, texte)[0]
 
 
 def appliquer(c: sa.Connection, acteur: Acteur, programme_id: str, texte: str, empreinte: str) -> dict:
     """Applique exactement la simulation relue, dans la transaction en cours."""
-    acteur.exiger_admin()
+    acteur.exiger_admin(IMPORTER)
     service.verifier(c, programme_id)
     rapport, modules, libelles, connues = _preparer(c, programme_id, texte)
     if rapport["empreinte"] != empreinte:
