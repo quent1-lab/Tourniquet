@@ -4,9 +4,9 @@ import { commencer, completer } from '../actions.js';
 import { barre } from '../composants/barre.js';
 import { annoncer } from '../composants/lot.js';
 import { couleur } from '../composants/module.js';
-import { choixNiveau, choixTours, commun, indique, lien, partout, refaire } from '../composants/tours.js';
+import { choixNiveau, choixTours, commun, indique, lien, partout, refaire, rien } from '../composants/tours.js';
 import { el } from '../dom.js';
-import { court, modules, pluriel, R, semestres } from '../suivi.js';
+import { aPart, court, modules, pluriel, R, semestres } from '../suivi.js';
 
 export const titre = 'Tu en es où ?';
 export const suivi = true;
@@ -18,7 +18,7 @@ export function dessiner({ etat }) {
   const premiere = !etat.compte.depart;
   if (saisie?.compte !== etat.compte) saisie = { compte: etat.compte, vise: {}, niveaux: {}, ouverts: new Set() };
   const { vise, niveaux, ouverts } = saisie;
-  for (const m of modules) vise[m.id] ??= partout(0);
+  for (const m of modules) vise[m.id] ??= rien();
   const page = el('div', { class: 'dep' });
 
   const change = f => valeur => { f(valeur); peindre(); };
@@ -31,7 +31,7 @@ export function dessiner({ etat }) {
     return el('div', { class: 'dmod' },
       el('div', { class: 'dl' },
         el('strong', { class: 'pm', ...couleur(m) }, el('i', { class: 'pasti' }), m.nom, el('small', {}, pluriel(m.items.length, 'item'))),
-        choixTours(commun([vise[m.id]]), { nom: m.nom, choisir: change(n => { vise[m.id] = partout(n); }) })),
+        choixTours(commun([vise[m.id]]), { nom: m.nom, choisir: change(n => { Object.assign(vise[m.id], partout(n)); }) })),
       R.etapes.length > 1 && deplier(m.id, 'Régler par étape'),
       ouverts.has(m.id) && el('div', { class: 'det3' }, R.etapes.map(({ cle, nom, passages }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
         choixTours(vise[m.id][cle], { max: passages, nom: `${nom}, ${m.nom}`, choisir: change(n => { vise[m.id][cle] = n; }) })))));
@@ -42,7 +42,7 @@ export function dessiner({ etat }) {
     return el('section', { class: 'dsem' },
       el('div', { class: 'dl' },
         el('h2', {}, s.nom, el('small', {}, `${L.map(court).join(', ')} · ${pluriel(L.reduce((n, m) => n + m.items.length, 0), 'item')}`)),
-        choixTours(commun(L.map(m => vise[m.id])), { nom: s.nom, choisir: change(n => L.forEach(m => { vise[m.id] = partout(n); })) })),
+        choixTours(commun(L.map(m => vise[m.id])), { nom: s.nom, choisir: change(n => L.forEach(m => { Object.assign(vise[m.id], partout(n)); })) })),
       deplier(s.id, 'Régler par module'),
       ouverts.has(s.id) && L.map(blocModule),
       L.some(m => indique(vise[m.id])) && choixNiveau(niveaux[s.id], s.nom, change(n => { niveaux[s.id] = n; })));
@@ -71,7 +71,8 @@ export function dessiner({ etat }) {
     refaire(page,
       el('h1', {}, titre),
       el('p', {}, 'Indique les tours que tu as déjà faits, pour ne pas partir de zéro. Tu pourras corriger item par item ensuite, ',
-        premiere ? 'et revenir ici depuis ton profil.' : 'et rien de ce que tu as déjà coché ne sera retiré.'),
+        premiere ? 'et revenir ici depuis ton profil.' : 'et rien de ce que tu as déjà coché ne sera retiré.',
+        aPart(R).length > 0 && ` À part des tours, les ${aPart(R).map(e => e.nom).join(' et ')} se règlent module par module.`),
       semestres.filter(s => s.modules.some(m => m.items.length)).map(blocSemestre),
       el('div', { class: 'pied' },
         el('span', { 'aria-live': 'polite' }, faits.length

@@ -65,8 +65,14 @@ def test_cinquieme_tour_garde_quand_on_revient(faire, moi, ids):
 
 def test_seuls_les_ecarts_sont_enregistres(faire, moi, moteur):
     """Une valeur remise au réglage commun suit de nouveau ce qui change pour tous."""
-    faire(service.regler, moi, tours={"fiche": 6, "dp": 2}, etapes=["fiche"], annees=["2024-2025"])
-    communs = {"tours": {"fiche": 4, "qcm": 4, "dp": 4}, "etapes": ["fiche", "qcm", "dp"]}
+    ecarts = {
+        "tours": {"fiche": 6, "dp": 2},
+        "apres": {"dp": 2},
+        "etapes": ["fiche"],
+        "annees": ["2024-2025"],
+    }
+    faire(service.regler, moi, **ecarts)
+    communs = {"tours": {"fiche": 4, "qcm": 4, "dp": 1}, "apres": {"dp": 3}, "etapes": ["fiche", "qcm", "dp"]}
     annees = ["2022-2023", "2023-2024", "2024-2025", "2025-2026"]
     faire(service.regler, moi, **communs, annees=annees)
     for table in (t.etape_masquee, t.etape_reglee, t.annee_choisie):
@@ -100,14 +106,33 @@ def test_chaque_etape_a_son_nombre_de_tours(faire, moi, ids):
     assert faire(service.reglages, moi)["passages"] == 6
 
 
+def test_dp_a_part(faire, moi):
+    """Le DP ne fixe pas le nombre de tours, et son moment se règle sans toucher à son nombre."""
+
+    def dp():
+        e = faire(service.reglages, moi)["etapes"][-1]
+        return e["passages"], e["apres"], e["a_part"]
+
+    assert dp() == (1, 3, True)
+    faire(service.regler, moi, tours={"dp": 6}, apres={"dp": 2})
+    assert dp() == (6, 2, True) and faire(service.reglages, moi)["passages"] == 4
+    faire(service.regler, moi, tours={"dp": 1})
+    assert dp() == (1, 2, True)
+    faire(service.regler, moi, apres={"dp": 3})
+    assert dp() == (1, 3, True)
+    # Suivi seul, il fait le tour : sinon il n'y aurait plus rien à boucler.
+    faire(service.regler, moi, tours={"dp": 2}, etapes=["dp"])
+    assert dp() == (2, 3, False) and faire(service.reglages, moi)["passages"] == 2
+
+
 def test_page_d_avant_les_tours_par_etape(faire, moi):
     """Elle envoie un seul nombre : accepté tant qu'il n'écrase pas des nombres différents."""
     faire(service.regler, moi, passages=5)
-    assert {e["passages"] for e in faire(service.reglages, moi)["etapes"]} == {5}
-    faire(service.regler, moi, tours={"dp": 2})
+    assert [e["passages"] for e in faire(service.reglages, moi)["etapes"]] == [5, 5, 1]  # le DP est à part
+    faire(service.regler, moi, tours={"qcm": 2})
     with pytest.raises(Conflit, match="recharge"):
         faire(service.regler, moi, passages=4)
-    assert faire(service.lire, moi)["etapes"][2]["passages"] == 2
+    assert faire(service.lire, moi)["etapes"][1]["passages"] == 2
 
 
 def test_etape_masquee_garde_ses_donnees(faire, moi, ids):
@@ -143,6 +168,11 @@ def test_reglages_refuses(faire, moi, moteur, fichier):
         {"tours": {"inconnue": 2}},
         {"tours": {"dp": 0}},
         {"tours": {"dp": 9}},
+        {"apres": {"dp": 0}},
+        {"apres": {"dp": 9}},
+        {"apres": {"fiche": 2}},
+        {"apres": {"ecos_entrainement": 1}},
+        {"apres": {}},
         {"sessions": 5},
         {"etapes": []},
         {"etapes": ["inconnue"]},
@@ -211,7 +241,7 @@ def test_export_complet_et_sans_formule(faire, moi, ids, moteur, programme, fich
     faire(suivi.remarquer, autre, ids["M01-901-1"], "secret de B")
     faire(suivi.ecrire_note, autre, "secret de B")
 
-    faire(service.regler, moi, passages=5)
+    faire(service.regler, moi, passages=5, tours={"dp": 5})
     for p in range(1, 6):
         faire(suivi.valider, moi, ids["M01-901-1"], "dp", p, JOUR)
     faire(suivi.remarquer, moi, ids["M01-901-1"], '=HYPERLINK("http://x")')

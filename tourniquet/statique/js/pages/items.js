@@ -1,6 +1,6 @@
 import { couleur } from '../composants/module.js';
 import { el, remplir } from '../dom.js';
-import { college, correspond, court, fois, modules, niveau, R, semestres, total, tours } from '../suivi.js';
+import { college, correspond, court, fois, modules, niveau, R, semestres, termine, total } from '../suivi.js';
 import { preparer } from './semestre.js';
 
 export const titre = 'Items';
@@ -15,7 +15,7 @@ const TRIS = {
 
 function ligne(i) {
   const n = niveau(i.niveau);
-  return el('button', { type: 'button', class: `li pm${tours(i) >= R.passages ? ' f' : ''}`, ...couleur(i.module), onclick() {
+  return el('button', { type: 'button', class: `li pm${termine(i) ? ' f' : ''}`, ...couleur(i.module), onclick() {
     preparer(i.module, { item: i });
     location.hash = 'semestre';
   } },

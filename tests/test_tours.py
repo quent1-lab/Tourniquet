@@ -16,7 +16,8 @@ def test_tours_par_etape(cas):
     vue = Vue.__new__(Vue)
     vue.prevus = dict(zip(("fiche", "qcm", "dp"), cas["prevus"], strict=True))
     vue.etapes = list(vue.prevus)
-    vue.reglages = {"passages": max(cas["prevus"])}
+    vue.du_tour = ["fiche", "qcm"]
+    vue.reglages = {"passages": max(cas["prevus"][:2])}
     faits = [[jour and date.fromisoformat(jour) for jour in jours] for jours in cas["faits"]]
     vue.suivi = {"etapes": {"item": dict(zip(vue.etapes, faits, strict=True))}}
     assert vue.tours("item") == cas["tours"]

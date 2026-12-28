@@ -182,7 +182,12 @@ def test_migration_0002_garde_les_donnees(config):
         assert sorted(c.execute(noms).all()) == [("lp1", "Pédiatrie"), ("lp2", "Pédiatrie")]
         assert c.scalar(sa.select(sa.func.count()).select_from(t.college)) == 1
         p = programmes.reglages(c, "p2")
-        assert p["etapes"] == [e | {"passages": 5, "notee": False} for e in reglages["etapes"]]
+        assert p["etapes"] == [
+            e
+            | {"passages": 5, "notee": False}
+            | ({"a_part": True, "apres": 3} if e["cle"] == "dp" else {"a_part": False, "apres": None})
+            for e in reglages["etapes"]
+        ]
         assert p["annees"] == reglages["annees"]
         assert p["niveaux"][1] == {"cle": "acquis", "nom": "Acquis", "couleur": "#6fc29a"}
         assert c.scalars(sa.select(t.session.c.utilisateur_id)).all() == ["u"]
@@ -230,7 +235,7 @@ def test_migration_0009_repartit_les_tours(config):
         assert compare_metadata(MigrationContext.configure(c), t.metadata) == []
         e, g = t.etape.c, t.etape_reglee.c
         assert dict(c.execute(sa.select(e.id, e.passages).where(e.type == "item")).all()) == {
-            "p1fiche": 4, "p1dp": 4, "p2fiche": 3, "p2dp": 3,
+            "p1fiche": 4, "p1dp": 1, "p2fiche": 3, "p2dp": 3,
         }  # fmt: skip
         regles = c.execute(sa.select(g.utilisateur_id, g.etape_id, g.passages).order_by(g.etape_id)).all()
         assert regles == [("a", "p1dp", 6), ("a", "p1fiche", 6)]

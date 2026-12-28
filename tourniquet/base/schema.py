@@ -93,6 +93,9 @@ etape = sa.Table(
     sa.Column("type", sa.String(10), nullable=False),  # de quelles lignes : items ou SDD
     # Chacun de ses tours peut recevoir une note.
     sa.Column("notee", sa.Boolean(create_constraint=False), nullable=False, server_default=sa.false()),
+    # Comptée à part des tours : le DP, l'entraînement des ECOS. `apres` : le tour après lequel la proposer.
+    sa.Column("a_part", sa.Boolean(create_constraint=False), nullable=False, server_default=sa.false()),
+    sa.Column("apres", sa.Integer),
     sa.UniqueConstraint("programme_id", "cle"),
     sa.CheckConstraint("passages > 0", name="passages"),
     sa.CheckConstraint("type IN ('item', 'sdd')", name="type"),
@@ -501,6 +504,7 @@ etape_reglee = sa.Table(
     _a_utilisateur(primary_key=True),
     sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT"), primary_key=True),
     sa.Column("passages", sa.Integer, nullable=False),
+    sa.Column("apres", sa.Integer),  # vide : celui du programme
     sa.CheckConstraint("passages > 0", name="passages"),
 )
 

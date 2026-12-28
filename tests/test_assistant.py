@@ -250,6 +250,8 @@ def test_avancement_et_recherche(faire, moi, appeler):
     m = s["modules"][0]
     assert m["items_par_tours_finis"] == {"0": m["items"] - 1, "1": 1}
     assert m["prochain_partiel"]["tours_restants"] == 2 * m["items"] - 1
+    assert m["prochain_partiel"]["etapes_a_part_restantes"] == {"dp": m["items"]}
+    assert a["etapes_a_part"] == [{"cle": "dp", "nom": "DP", "passages": 1, "apres": 3}]
 
     def ids(**criteres):
         return {

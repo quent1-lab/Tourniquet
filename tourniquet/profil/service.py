@@ -17,6 +17,8 @@ LIRE, ECRIRE = "suivi:lire", "reglages:ecrire"
 STYLES = {"lilas": "Lilas", "ocean": "Océan", "peche": "Pêche", "sauge": "Sauge", "nuit": "Nuit"}
 PASSAGES_MAX, SESSIONS_MAX = 8, 4
 
+ENVOYEES = ("cle", "nom", "passages", "notee", "a_part", "apres")  # d'une étape, à l'écran
+
 
 def _ecarts(c, acteur: Acteur) -> tuple[dict, set[str], dict[str, bool], dict[str, int]]:
     moi, programme = acteur.utilisateur_id, acteur.programme_id
@@ -34,24 +36,33 @@ def _ecarts(c, acteur: Acteur) -> tuple[dict, set[str], dict[str, bool], dict[st
     annees = c.execute(sa.select(a.nom, a.suivie).where(a.utilisateur_id == moi, a.programme_id == programme))
     g, e = t.etape_reglee.c, t.etape.c
     tours = c.execute(
-        sa.select(e.cle, g.passages)
+        sa.select(e.cle, g.passages, g.apres)
         .join(t.etape_reglee, g.etape_id == e.id)
         .where(g.utilisateur_id == moi, e.programme_id == programme)
     )
-    return dict(simples.first() or {}), set(masquees), dict(annees.all()), dict(tours.all())
+    reglees = {
+        x["cle"]: {k: x[k] for k in ("passages", "apres") if x[k] is not None} for x in tours.mappings()
+    }
+    return dict(simples.first() or {}), set(masquees), dict(annees.all()), reglees
 
 
-def _etapes(communs: list[dict], masquees: set[str], tours: dict[str, int]) -> list[dict]:
-    """Les étapes du programme, avec le nombre de tours de la personne."""
+def _etapes(communs: list[dict], masquees: set[str], reglees: dict[str, dict]) -> list[dict]:
+    """Les étapes du programme, avec les nombres de la personne.
+
+    Si elle ne suit que des étapes comptées à part, ce sont elles qui font le tour.
+    """
+    seules = all(e["a_part"] for e in communs if e["cle"] not in masquees)
     return [
-        e | {"passages": tours.get(e["cle"], e["passages"]), "suivie": e["cle"] not in masquees}
+        e
+        | reglees.get(e["cle"], {})
+        | {"suivie": e["cle"] not in masquees, "a_part": e["a_part"] and not seules}
         for e in communs
     ]
 
 
 def _plus_grand(etapes: list[dict]) -> int:
-    """Le nombre de tours prévus : celui de l'étape suivie qui en demande le plus."""
-    return max(e["passages"] for e in etapes if e["suivie"])
+    """Le nombre de tours prévus : celui de l'étape du tour qui en demande le plus."""
+    return max(e["passages"] for e in etapes if e["suivie"] and not e["a_part"])
 
 
 def tours_par_etape(c: sa.Connection, acteur: Acteur) -> dict[str, int]:
@@ -113,10 +124,10 @@ def reglages(c: sa.Connection, acteur: Acteur) -> dict:
         "passages": _plus_grand(etapes),
         "sessions": simples.get("sessions") or communs["sessions"],
         "semestre": simples.get("semestre"),
-        "etapes": [{k: e[k] for k in ("cle", "nom", "passages")} for e in etapes if e["suivie"]],
+        "etapes": [{k: e[k] for k in ENVOYEES} for e in etapes if e["suivie"]],
         "ecos": {
             "passages": _plus_grand(ecos),
-            "etapes": [{k: e[k] for k in ("cle", "nom", "passages", "notee")} for e in ecos],
+            "etapes": [{k: e[k] for k in ENVOYEES} for e in ecos],
         },
         "annees": sorted(a for a, suivie in retenues.items() if suivie),
     }
@@ -141,9 +152,10 @@ def commencer(c: sa.Connection, acteur: Acteur) -> None:
 
 
 def regler(c: sa.Connection, acteur: Acteur, **valeurs) -> None:
-    """Change un ou plusieurs réglages : tours, sessions, semestre, etapes, annees.
+    """Change un ou plusieurs réglages : tours, apres, sessions, semestre, etapes, annees.
 
-    `tours` : nombre par clé d'étape. `passages` : le même partout, envoyé par une page d'avant ce choix.
+    `tours` : nombre par clé d'étape. `apres` : le tour après lequel proposer une étape comptée à part.
+    `passages` : le même nombre pour les étapes du tour, envoyé par une page d'avant ce choix.
     """
     acteur.exiger(ECRIRE)
     p = t.programme.c
@@ -159,14 +171,16 @@ def regler(c: sa.Connection, acteur: Acteur, **valeurs) -> None:
     if ecarts:
         _ecrire(c, acteur, ecarts)
     if "passages" in valeurs:
-        items = {e["cle"] for e in programmes.reglages(c, acteur.programme_id)["etapes"]}
+        items = {e["cle"] for e in programmes.reglages(c, acteur.programme_id)["etapes"] if not e["a_part"]}
         actuels = {cle: n for cle, n in tours_par_etape(c, acteur).items() if cle in items}
         passages = _borner(valeurs["passages"], PASSAGES_MAX)
         if len(set(actuels.values())) > 1:
             raise Conflit("Le nombre de tours se règle maintenant par étape : recharge la page.")
-        _choisir_tours(c, acteur, dict.fromkeys(actuels, passages))
+        _regler_etapes(c, acteur, "passages", dict.fromkeys(actuels, passages))
     if "tours" in valeurs:
-        _choisir_tours(c, acteur, valeurs["tours"])
+        _regler_etapes(c, acteur, "passages", valeurs["tours"])
+    if "apres" in valeurs:
+        _regler_etapes(c, acteur, "apres", valeurs["apres"])
     if "etapes" in valeurs:
         _choisir_etapes(c, acteur, valeurs["etapes"])
     if "annees" in valeurs:
@@ -216,24 +230,30 @@ def _choisir_etapes(c, acteur: Acteur, cles: list[str] | None) -> None:
         )
 
 
-def _choisir_tours(c, acteur: Acteur, tours: dict[str, int] | None) -> None:
+def _regler_etapes(c, acteur: Acteur, quoi: str, nombres: dict[str, int] | None) -> None:
+    """`quoi` : « passages » ou « apres ». Une ligne n'existe que si l'un des deux s'écarte du programme."""
     e, g = t.etape.c, t.etape_reglee.c
     communes = {
-        x.cle: x
-        for x in c.execute(sa.select(e.cle, e.id, e.passages).where(e.programme_id == acteur.programme_id))
+        x["cle"]: x
+        for x in c.execute(
+            sa.select(e.cle, e.id, e.passages, e.apres).where(e.programme_id == acteur.programme_id)
+        ).mappings()
     }
-    if not tours or not set(tours) <= set(communes):
-        raise Invalide("Cette étape n'est pas dans ton programme.")
-    for cle, n in tours.items():
-        _borner(n, PASSAGES_MAX)
-        etape = communes[cle]
-        c.execute(
-            t.etape_reglee.delete().where(g.utilisateur_id == acteur.utilisateur_id, g.etape_id == etape.id)
-        )
-        if n != etape.passages:
+    if not nombres or any(cle not in communes or communes[cle][quoi] is None for cle in nombres):
+        raise Invalide("Cette étape n'est pas dans ton programme, ou ne se règle pas ainsi.")
+    _, _, _, reglees = _ecarts(c, acteur)
+    for cle, n in nombres.items():
+        commune = communes[cle]
+        voulu = dict(commune) | reglees.get(cle, {}) | {quoi: _borner(n, PASSAGES_MAX)}
+        siennes = sa.and_(g.utilisateur_id == acteur.utilisateur_id, g.etape_id == commune["id"])
+        c.execute(t.etape_reglee.delete().where(siennes))
+        if (voulu["passages"], voulu["apres"]) != (commune["passages"], commune["apres"]):
             c.execute(
                 t.etape_reglee.insert().values(
-                    utilisateur_id=acteur.utilisateur_id, etape_id=etape.id, passages=n
+                    utilisateur_id=acteur.utilisateur_id,
+                    etape_id=commune["id"],
+                    passages=voulu["passages"],
+                    apres=voulu["apres"] if voulu["apres"] != commune["apres"] else None,
                 )
             )
 

@@ -1,16 +1,19 @@
 // Choix d'un nombre de tours déjà faits et d'une maîtrise, pour plusieurs items à la fois.
 import { $, el, remplir } from '../dom.js';
-import { R } from '../suivi.js';
+import { duTour, R } from '../suivi.js';
 
-/** Tours voulus par étape : n partout, sans dépasser le nombre de chacune. `regle` : celle des items, ou des SDD. */
-export const partout = (n, regle = R) => Object.fromEntries(regle.etapes.map(e => [e.cle, Math.min(n, e.passages)]));
+const sorte = regle => ({ sdd: regle !== R });
+/** Tours voulus : n pour chaque étape du tour, sans dépasser son nombre. Ce qui se compte à part se règle à part. `regle` : celle des items, ou des SDD. */
+export const partout = (n, regle = R) => Object.fromEntries(duTour(sorte(regle)).map(e => [e.cle, Math.min(n, e.passages)]));
+export const rien = (regle = R) => Object.fromEntries(regle.etapes.map(e => [e.cle, 0]));
 export const indique = vise => Object.values(vise).some(n => n > 0);
 
 /** Le nombre commun à plusieurs choix, ou rien s'ils diffèrent. */
 export function commun(choix, regle = R) {
-  const n = Math.max(...choix.flatMap(Object.values));
+  const etapes = duTour(sorte(regle));
+  const n = Math.max(...choix.flatMap(vise => etapes.map(e => vise[e.cle])));
   const voulu = partout(n, regle);
-  return choix.every(vise => regle.etapes.every(e => vise[e.cle] === voulu[e.cle])) ? n : null;
+  return choix.every(vise => etapes.every(e => vise[e.cle] === voulu[e.cle])) ? n : null;
 }
 
 export function choixTours(valeur, { depuis = 0, max = R.passages, nom, choisir }) {

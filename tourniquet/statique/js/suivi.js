@@ -10,6 +10,8 @@ export let planning = null; // partiels, périodes, rythmes et types de période
 /** Dernier item travaillé : c'est lui que l'accueil propose de reprendre. Les SDD ont le leur. */
 export const memoire = { dernier: null, derniereSdd: null, lu: 0, gestes: 0 }; // gestes : combien de changements depuis l'ouverture
 const parId = new Map();
+/** Toutes les SDD, une seule fois chacune. */
+export const sdds = () => [...new Set(annees.flatMap(a => a.modules.flatMap(m => m.items)))];
 let brut = '';
 
 export const oublier = () => { R = null; brut = ''; };
@@ -122,27 +124,45 @@ export const regle = x => (x.sdd ? R.ecos : R);
 export const etapeDe = cle => [...R.etapes, ...R.ecos.etapes].find(e => e.cle === cle);
 export const prevus = cle => etapeDe(cle).passages;
 export const fois = (i, etape) => Math.min(i.faits[etape].length, prevus(etape));
+/** Les étapes qui font un tour, et celles comptées à part : DP, entraînements. */
+export const duTour = x => regle(x).etapes.filter(e => !e.a_part);
+export const aPart = x => regle(x).etapes.filter(e => e.a_part);
 /** Tours bouclés. Une étape arrivée à son nombre n'en retient plus aucun : à 4, 4 et 2, les tours 3 et 4 se font à deux étapes. */
 export const tours = i => {
-  const { passages, etapes } = regle(i);
-  return Math.min(...etapes.map(e => (fois(i, e.cle) >= e.passages ? passages : fois(i, e.cle))));
+  const { passages } = regle(i);
+  return Math.min(...duTour(i).map(e => (fois(i, e.cle) >= e.passages ? passages : fois(i, e.cle))));
 };
+/** Tous les tours, et tout ce qui se compte à part. */
+export const termine = i => tours(i) >= regle(i).passages && aPart(i).every(e => fois(i, e.cle) >= e.passages);
 export const total = i => regle(i).etapes.reduce((s, e) => s + fois(i, e.cle), 0);
 export const commence = m => m.items.some(i => total(i) > 0);
 export const pourcent = (m, etape) =>
   Math.round(100 * m.items.reduce((s, i) => s + fois(i, etape), 0) / (m.items.length * prevus(etape) || 1));
 
 export function avancement(m) {
-  const { passages, etapes } = regle(m);
+  const { passages } = regle(m);
   const boucles = m.items.length ? Math.min(...m.items.map(tours)) : 0;
   const tour = Math.min(boucles + 1, passages);
-  const reste = m.items.filter(i => tours(i) < tour);
-  const encore = etapes.filter(e => e.passages >= tour); // celles que ce tour demande
+  const bout = boucles >= passages; // les tours sont faits : il ne reste que ce qui se compte à part
+  const reste = m.items.filter(i => (bout ? !termine(i) : tours(i) < tour));
+  const encore = duTour(m).filter(e => e.passages >= tour); // celles que ce tour demande
+  const part = i => (termine(i) ? 1 : aPart(m).reduce((s, e) => s + fois(i, e.cle) / e.passages, 0) / aPart(m).length);
   return {
-    tour, reste, boucles, fini: boucles >= passages, nombre: m.items.length, faits: m.items.length - reste.length,
-    part: i => encore.filter(e => fois(i, e.cle) >= tour).length / encore.length,
+    tour, reste, boucles, bout, fini: bout && !reste.length, nombre: m.items.length, faits: m.items.length - reste.length,
+    part: bout ? part : i => encore.filter(e => fois(i, e.cle) >= tour).length / encore.length,
   };
 }
+
+/** « DP 2 », « Fiche, tour 2 ». */
+export const fait = (e, n) => (e.a_part ? `${e.nom} ${n}` : `${e.nom}, tour ${n}`);
+const enPhrase = e => (e.nom === e.nom.toUpperCase() ? e.nom : e.nom.toLowerCase()); // un sigle garde ses capitales
+/** « le DP 2 », « l’entraînement 2 », « le tour 2 ». */
+export const cela = (e, n) => (e.a_part ? `${/^[aeiouyéèê]/i.test(e.nom) && enPhrase(e) !== e.nom ? 'l’' : 'le '}${enPhrase(e)} ${n}` : `le tour ${n}`);
+/** « 3 DP », « 2 entraînements ». */
+export const compterEtape = (n, e) => (enPhrase(e) === e.nom ? `${n} ${e.nom}` : pluriel(n, enPhrase(e)));
+/** Ce qui manque à un module à part des tours : « 3 DP ». */
+export const manqueAPart = m => aPart(m).map(e => [e, m.items.reduce((s, i) => s + e.passages - fois(i, e.cle), 0)])
+  .filter(([, n]) => n).map(([e, n]) => compterEtape(n, e)).join(' et ');
 
 export const toursFaits = n => `${pluriel(n, 'tour')} ${n > 1 ? 'faits' : 'fait'}`;
 
@@ -153,7 +173,8 @@ export const compter = (n, m) => (m.sdd ? `${n} SDD` : pluriel(n, 'item'));
 export function phrase(m) {
   const x = avancement(m);
   const [e, un, premier] = m.sdd ? ['e', 'une SDD', 'La première'] : ['', 'un item', 'Le premier'];
-  if (x.fini) return ['Module terminé', `Les ${regle(m).passages} tours sont faits sur les ${compter(x.nombre, m)}.`];
+  if (x.fini) return ['Module terminé', `Tout est fait sur les ${compter(x.nombre, m)}.`];
+  if (x.bout) return [`Encore ${manqueAPart(m)}`, `pour finir le module. Les ${regle(m).passages} tours sont faits.`];
   if (!commence(m)) return ['Tout neuf', `${compter(x.nombre, m)} à découvrir. ${premier} suffit pour lancer le tour 1.`];
   if (x.boucles && !x.faits && !m.items.some(x.part)) {
     return [toursFaits(x.boucles), `Le tour ${x.tour} commence ${m.sdd ? 'à la prochaine SDD' : 'au prochain item'}.`];
@@ -175,7 +196,7 @@ export function action(m) {
     return { texte: x.reste.length === 1 ? `Voir ${m.sdd ? 'la dernière' : 'le dernier'}` : `Voir les ${x.reste.length} derni${m.sdd ? 'ères' : 'ers'}` };
   }
   const d = m.sdd ? memoire.derniereSdd : memoire.dernier;
-  const i = m.items.includes(d) && tours(d) < x.tour ? d : [...x.reste].sort((a, b) => x.part(b) - x.part(a))[0];
+  const i = m.items.includes(d) && x.reste.includes(d) ? d : [...x.reste].sort((a, b) => x.part(b) - x.part(a))[0];
   const nom = i.libelle.length > 44 ? `${i.libelle.slice(0, 42).trimEnd()}…` : i.libelle;
   return { texte: `${total(i) ? 'Reprendre' : 'Commencer'} : ${nom}`, item: i };
 }

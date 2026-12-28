@@ -1,6 +1,6 @@
 // Valider une étape depuis une liste : l'écran suit, la barre permet d'annuler et de dire sa maîtrise.
 import { evaluer, noter, retirer, valider } from '../actions.js';
-import { avancement, etapeDe, fois, nombre, prevus, R, tours } from '../suivi.js';
+import { avancement, etapeDe, fait, fois, nombre, prevus, R, termine, tours } from '../suivi.js';
 import { barre } from './barre.js';
 import { balayer } from './item.js';
 import { saisirNote } from './note.js';
@@ -12,19 +12,20 @@ export function validerEtape(i, etape, { ligne, apres, annule = () => {} }) {
   const m = i.module;
   const tourModule = avancement(m).tour;
   const avant = tours(i);
+  const complet = termine(i);
   valider(i, etape);
   navigator.vibrate?.(8);
   apres(tourModule);
   const annuler = () => { retirer(i, etape); annule(); apres(); };
   const nom = `${i.sdd ? 'SDD' : 'Item'} ${i.numero ?? i.libelle}`;
-  const { nom: nomEtape, notee } = etapeDe(etape);
+  const e = etapeDe(etape);
   const tour = fois(i, etape);
   const niveaux = R.niveaux.map(n => ({ ...n, choisir() { evaluer(i, n.cle); apres(); demander(null); } }));
-  let aNoter = notee;
+  let aNoter = e.notee;
   /** Le niveau et la note se demandent ensemble ; répondre à l'un laisse l'autre. */
   function demander(texte, choix = []) {
     if (!texte && !aNoter) return;
-    barre(texte ?? `${nom}, ${nomEtape.toLowerCase()} : ta note ?`, annuler, choix, aNoter && saisirNote(`${nom}, ${nomEtape}, tour ${tour}`, note => {
+    barre(texte ?? `${nom}, ${e.nom.toLowerCase()} : ta note ?`, annuler, choix, aNoter && saisirNote(`${nom}, ${fait(e, tour)}`, note => {
       aNoter = false;
       noter(i, etape, tour, note);
       apres();
@@ -33,13 +34,15 @@ export function validerEtape(i, etape, { ligne, apres, annule = () => {} }) {
       else barre(dit, () => { noter(i, etape, tour, null); apres(); });
     }));
   }
-  if (tours(i) === avant) {
-    demander(`${nom} : ${nomEtape}, tour ${tour}`);
+  const fini = termine(i) && !complet;
+  if (tours(i) === avant && !fini) {
+    demander(`${nom} : ${fait(e, tour)}`);
     return null;
   }
   const boucle = avancement(m).fini || avancement(m).tour > tourModule;
+  const bilan = avancement(m).fini ? `${m.nom} terminé !` : `Tour ${tourModule} bouclé sur tout le ${m.nom.toLowerCase()} !`;
   if (ligne) balayer(ligne, tours(i));
-  demander(boucle ? `Tour ${tourModule} bouclé sur tout le ${m.nom.toLowerCase()} ! ${nom}, tu le sens comment ?`
-    : `${nom}, tour ${tours(i)} bouclé. Tu le sens comment ?`, niveaux);
+  demander(boucle ? `${bilan} ${nom}, tu le sens comment ?`
+    : `${nom}${fini ? ` terminé${i.sdd ? 'e' : ''}` : `, tour ${tours(i)} bouclé`}. Tu le sens comment ?`, niveaux);
   return { boucle };
 }

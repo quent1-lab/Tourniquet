@@ -7,8 +7,8 @@ import { ligneItem, peindre } from '../composants/item.js';
 import { blocModule, couleur, majModule, reperes } from '../composants/module.js';
 import { carteSemaine, jourCourt } from '../composants/semaine.js';
 import { $, el } from '../dom.js';
-import { aFaireDabord, cible, moduleCourant, reste, seancesDu, semestreCourant } from '../objectifs.js';
-import { aujourdhui, avancement, commence, pluriel, pourcent, R, sessionsFaites, sessionsPrevues, solide, tours, toursFaits } from '../suivi.js';
+import { aFaireDabord, cible, moduleCourant, reste, seancesDu, semestreCourant, taches } from '../objectifs.js';
+import { aujourdhui, avancement, commence, manqueAPart, pluriel, pourcent, R, sessionsFaites, sessionsPrevues, solide, toursFaits } from '../suivi.js';
 import { preparer } from './semestre.js';
 
 export const titre = 'Accueil';
@@ -46,7 +46,7 @@ function carte(m) {
   const x = avancement(m);
   return el('button', { ...attributs, class: 'mod pm', ...couleur(m, { '--tf': `var(--t${Math.min(x.tour, 4)}f)`, // les tours bouclés restent en fond
     ...(x.tour > 1 && { '--tp': `var(--t${Math.min(x.tour - 1, 3)}f)` }) }) },
-    el('span', {}, el('strong', {}, m.nom), el('small', {}, x.fini ? 'Terminé' : x.boucles && !x.faits ? toursFaits(x.boucles) : `Tour ${x.tour}, ${x.faits}/${x.nombre}`)),
+    el('span', {}, el('strong', {}, m.nom), el('small', {}, x.fini ? 'Terminé' : x.bout ? `Encore ${manqueAPart(m)}` : x.boucles && !x.faits ? toursFaits(x.boucles) : `Tour ${x.tour}, ${x.faits}/${x.nombre}`)),
     reperes(m),
     el('span', { class: 'pcts' }, R.etapes.map(e => el('span', {}, el('b', {}, `${pourcent(m, e.cle)} %`), e.nom)),
       el('span', { class: 'ann' }, el('b', {}, `${faites}/${sessionsPrevues()}`), 'Annales')),
@@ -80,14 +80,14 @@ export function dessiner() {
   };
 
   function proposer() {
-    proposes = aFaireDabord(PROPOSES).map(i => ({ i, tours: tours(i) }));
+    proposes = aFaireDabord(PROPOSES).map(i => ({ i, reste: taches(i).length }));
     idees.hidden = !proposes.length;
     idees.replaceChildren(el('h2', {}, 'À faire d’abord'), el('p', { class: 'aide' }, 'Une proposition : fais-en d’autres si tu préfères.'),
       ...proposes.map(({ i }) => el('div', { class: 'pm', ...couleur(i.module) }, ligneItem(i, gestes, true))));
   }
   /** Un item dont le tour est bouclé laisse sa place ; un item entamé la garde. */
   function renouveler() {
-    if (!idees.isConnected || detailOuvert() || proposes.every(x => tours(x.i) === x.tours)) return;
+    if (!idees.isConnected || detailOuvert() || proposes.every(x => taches(x.i).length === x.reste)) return;
     const clavier = idees.contains(document.activeElement);
     proposer();
     if (clavier) $('.et:enabled', idees)?.focus({ preventScroll: true });

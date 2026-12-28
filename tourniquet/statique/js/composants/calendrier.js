@@ -2,11 +2,11 @@
 import { ajouterAuPlanning, modifierAuPlanning, reglerRythmes, remettreAuPlanning, retirerDuPlanning } from '../actions.js';
 import { $, champ, el, formulaire, icone, remplir } from '../dom.js';
 import { etapesDe, faitsParJour, plus, prevuFait, rythme, seancesDu, semestreCourant, vises } from '../objectifs.js';
-import { aujourdhui, court, modules, planning, pluriel, R, semestres } from '../suivi.js';
+import { aPart, aujourdhui, court, duTour, fait, modules, planning, pluriel, R, semestres } from '../suivi.js';
 import { changer, fermerBarre } from './barre.js';
 import { choixItems, itemsChoisis } from './choix.js';
 import { couleur } from './module.js';
-import { demain, jourLong, nomType } from './semaine.js';
+import { demain, jourLong, nomType, unites } from './semaine.js';
 
 const volet = $('dialog');
 const DUREE = 6; // jours proposés après le premier, pour une période
@@ -81,17 +81,17 @@ function champsPartiel(p) {
       champ('jour', 'Date', { type: 'date', value: p.jour, min: p.id ? null : demain() })),
     champ('debut', 'Début des révisions, si tu veux le choisir', { type: 'date', value: p.debut, required: false },
       'Sans date : après le partiel d’un autre semestre, sinon dès maintenant.'),
-    el('div', { class: 'visees' }, el('h3', {}, 'Tours visés'), el('p', { class: 'aide' }, 'Les tours déjà faits comptent.'), proches.map(ligne),
+    el('div', { class: 'visees' }, el('h3', {}, 'Tours visés'), el('p', { class: 'aide' }, `Les tours déjà faits comptent.${aPart(R).length ? ` Les ${aPart(R).map(e => e.nom).join(' et ')} suivent ton profil.` : ''}`), proches.map(ligne),
       autres.length > 0 && el('details', {}, el('summary', {}, 'Autres modules'), autres.map(([s, l]) => [el('p', { class: 'aide' }, s.nom), ...l.map(ligne)]).flat())),
   ];
 }
 
-/** Une ou plusieurs étapes. Aucune, ou toutes : le tour entier. */
+/** Une ou plusieurs étapes. Aucune, ou celles du tour : le tour entier. */
 function choixEtapes(prevues) {
   const cocher = tout => boite.querySelectorAll('input').forEach(x => { x.checked = !x.value === tout; });
   const case_ = (cle, nom, coche) => el('label', {}, el('input', { type: 'checkbox', name: 'etape', value: cle, checked: coche, onchange() {
     const choisies = etapesChoisies(boite);
-    if (!cle || !choisies.length || choisies.length === R.etapes.length) cocher(true);
+    if (!cle || !choisies.length || choisies.join() === duTour(R).map(e => e.cle).join()) cocher(true);
     else $('input[value=""]', boite).checked = false;
   } }), el('span', {}, nom));
   const boite = el('div', { class: 'radios', role: 'group', 'aria-label': 'À faire' },
@@ -180,10 +180,10 @@ export function ouvrirJour(jour, prevus, options) {
     partiels.map(p => el('button', { type: 'button', class: 'ty partiel', onclick: () => ouvrirElement(PARTIEL, p, options) }, el('i'), p.nom)),
     ecos.map(e => el('button', { type: 'button', class: 'ty ecos', onclick: () => ouvrirElement(ECOS, e, options) }, el('i'), NOMS[ECOS])),
     ...seances.map(s => blocSeance(s, options)),
-    faits.length > 0 && el('div', {}, el('h3', {}, `${pluriel(faits.length, 'item')} ${faits.length > 1 ? 'faits' : 'fait'}`),
-      el('ul', { class: 'dujour' }, faits.map(({ item, tour }) => el('li', { class: 'pm', ...couleur(item.module) },
-        el('span', { class: 'pas' }, court(item.module)), el('span', {}, item.libelle, el('small', {}, `Tour ${tour}`)))))),
-    prevus > 0 ? el('p', {}, `Environ ${pluriel(prevus, 'item')}${jour === aujourdhui() ? ' encore' : ''}, ceux que tu veux.`)
+    faits.length > 0 && el('div', {}, el('h3', {}, `${faits.length} ${faits.length > 1 ? 'faits' : 'fait'}`),
+      el('ul', { class: 'dujour' }, faits.map(({ item, etape, n }) => el('li', { class: 'pm', ...couleur(item.module) },
+        el('span', { class: 'pas' }, court(item.module)), el('span', {}, item.libelle, el('small', {}, `${item.sdd ? 'ECOS, ' : ''}${etape ? fait(etape, n) : `${item.sdd ? 'tour' : 'Tour'} ${n}`}`)))))),
+    prevus > 0 ? el('p', {}, `${jour === aujourdhui() ? 'Encore environ' : 'Environ'} ${prevus} à faire, dans l’ordre que tu veux.`)
       : !faits.length && !partiels.length && !ecos.length && !seances.length && el('p', { class: 'aide' }, 'Rien ce jour-là.'),
     el('div', {}, el('h3', {}, 'Ajouter à partir de ce jour'),
       choixType(null, types, cle => ouvrirElement(cle, { jour, debut: jour, fin: plus(jour, DUREE) }, options))));
@@ -192,7 +192,7 @@ export function ouvrirJour(jour, prevus, options) {
 export function ouvrirRythme() {
   const reglables = planning.rythmes.filter(r => r.items);
   const avant = Object.fromEntries(reglables.map(r => [r.cle, r.items]));
-  ouvrir('Mon rythme', el('p', { class: 'aide' }, 'Combien d’items par semaine, au plus ?'), formulaire({
+  ouvrir('Mon rythme', el('p', { class: 'aide' }, `${unites('par semaine')}, au plus.`), formulaire({
     champs: el('div', { class: 'regler' }, reglables.map(r => el('label', {}, el('span', {}, r.nom),
       el('input', { type: 'number', name: r.cle, min: 1, max: 200, required: true, inputmode: 'numeric', value: rythme(r.cle).items })))),
     bouton: 'Enregistrer',

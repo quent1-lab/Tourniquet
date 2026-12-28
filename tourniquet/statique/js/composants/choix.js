@@ -1,7 +1,7 @@
 // Choisir des items dans tout le programme : ceux déjà cochés restent en tête, la recherche apporte les autres.
 import { el, remplir } from '../dom.js';
 import { moduleCourant } from '../objectifs.js';
-import { college, correspond, item, modules, pluriel, R, tours } from '../suivi.js';
+import { college, correspond, item, modules, pluriel, termine } from '../suivi.js';
 import { couleur } from './module.js';
 
 const TROUVES = 40;
@@ -21,7 +21,7 @@ export function choixItems(lignes) {
   function lister(recherche) {
     const choisis = [...pris].map(item).filter(Boolean);
     const trouves = (recherche.trim() ? modules.flatMap(m => m.items).filter(i => correspond(i, recherche)) : moduleCourant()?.items ?? [])
-      .filter(i => !pris.has(i.id) && tours(i) < R.passages); // un item terminé n'a plus rien à valider
+      .filter(i => !pris.has(i.id) && !termine(i)); // un item terminé n'a plus rien à valider
     remplir(liste, choisis.map(ligne), trouves.slice(0, TROUVES).map(ligne),
       !trouves.length && el('p', { class: 'aide' }, 'Aucun autre item ne correspond.'),
       trouves.length > TROUVES && el('p', { class: 'aide' }, 'Précise la recherche pour voir la suite.'));

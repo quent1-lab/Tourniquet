@@ -8,6 +8,7 @@
 .semaine .gros{margin-top:4px}
 .carres{display:flex;gap:4px;height:34px;margin:16px 0 0}
 .carres i{flex:1;max-width:46px;border-radius:7px;box-shadow:inset 0 0 0 1.5px var(--t1f)}
+.carres i.dp{flex:0 1 34px;height:34px;align-self:center;border-radius:50%}
 .carres i.ok{background:var(--t3f);box-shadow:none}
 .carres.barre{height:18px}
 .carres .fil{height:100%;border-radius:7px;min-width:8px}
@@ -74,7 +75,9 @@
 .hj .pr{color:var(--doux);font-weight:600}
 .pts{display:flex;flex-wrap:wrap;gap:3px;max-height:39px;overflow:hidden}
 .pts i,.legende i{width:11px;height:11px;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--t2f,var(--trait))}
-.pts i.ok,.legende i.ok{background:var(--t3f,var(--trait));box-shadow:none}
+.pts i.dp,.legende i.dp{border-radius:50%}
+.pts i.ec,.legende i.ec{background:var(--encre);box-shadow:none;border-radius:3px;transform:rotate(45deg) scale(.8)}
+.pts i.ok:not(.ec),.legende i.ok{background:var(--t3f,var(--trait));box-shadow:none}
 .hors{background:color-mix(in srgb,var(--surface) 45%,var(--fond))}
 .hors .hj b{color:var(--doux)}
 .autre{background:color-mix(in srgb,var(--cadre1) 62%,var(--surface))}
@@ -88,10 +91,10 @@
 .sc{max-width:100%;padding:4px 9px;border-radius:9px;background:var(--surface);color:var(--encre);box-shadow:inset 0 0 0 2px var(--cadre4);font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legende i.sci{width:20px;height:14px;box-shadow:inset 0 0 0 2px var(--cadre4)}
 .jr.pris{background:var(--cadre1);color:var(--encre)}
-.ruban{height:20px;margin:0 -5px;z-index:1;font-size:13px;font-weight:700;line-height:20px;text-align:left;padding:0 10px;overflow:hidden;white-space:nowrap}
-.ruban.deb{border-radius:10px 0 0 10px;margin-left:5px}
-.ruban.fin{border-radius:0 10px 10px 0;margin-right:5px}
-.ruban.deb.fin{border-radius:10px}
+.ruban{height:20px;margin:0 5px;border-radius:10px;z-index:1;display:flex;align-items:center;gap:3px;font-size:13px;font-weight:700;line-height:20px;text-align:left;padding:0 10px;overflow:hidden;white-space:nowrap}
+.ruban span{overflow:hidden;text-overflow:ellipsis}
+.ruban svg{width:14px;height:14px;flex:none;stroke-width:3;margin:0 -3px}
+.ruban span+svg{margin-left:auto}
 .ruban.stage,.ty.stage i{background:var(--cadre1);color:var(--encre)}
 .ruban.vacances,.ty.vacances i{background:repeating-linear-gradient(-45deg,var(--creux) 0 6px,color-mix(in srgb,var(--trait) 40%,var(--creux)) 6px 9px);color:var(--encre)}
 .ruban.revisions,.ty.revisions i{background:var(--cadre4);color:var(--surencre)}
@@ -102,6 +105,7 @@
 .ts b{font:700 22px/1.1 var(--titre)}
 .ts small{font-size:13px;color:var(--doux)}
 .ts .fil{margin-top:6px}
+.ts .enplus{margin-top:4px;color:var(--encre);font-weight:600}
 .legende{display:flex;gap:18px;align-items:center;font-size:14px;color:var(--doux);padding:8px 3px 12px;flex:none}
 .legende span{display:flex;gap:7px;align-items:center}
 .glisse{margin-left:auto}
@@ -190,6 +194,7 @@
   .semaine{padding:12px 18px 18px;border-radius:24px}
   .carres{gap:3px;height:30px}
   .carres i{border-radius:5px}
+  .carres i.dp{flex-basis:26px;height:26px}
   .acc{display:flex;flex-direction:column;align-items:stretch;gap:16px}
   .acc .cal,.acc .defile{display:contents}
   .acc section+section{margin:0}
@@ -234,9 +239,7 @@
   .np{font-size:0}
   .np::after{content:"Partiel";font-size:13px;letter-spacing:-.02em}
   .jecos .np::after{content:"ECOS"}
-  .ruban{height:18px;line-height:18px;margin:0 -3px;padding:0 8px}
-  .ruban.deb{margin-left:3px}
-  .ruban.fin{margin-right:3px}
+  .ruban{height:18px;line-height:18px;margin:0 4px;padding:0 8px}
   .ts{grid-column:1/-1;grid-row:calc(var(--k) + 3);flex-direction:row;align-items:center;justify-content:flex-start;gap:6px;padding:4px 6px 0}
   .ts:empty{display:none}
   .ts b{font-size:15px}

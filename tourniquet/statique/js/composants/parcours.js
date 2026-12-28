@@ -1,7 +1,7 @@
 // L'écran d'un module et de sa liste : les items par semestre, les SDD par année.
 import { evaluer } from '../actions.js';
 import { $, el, large, remplir } from '../dom.js';
-import { avancement, correspond, court, fragile, total, tours } from '../suivi.js';
+import { avancement, correspond, court, fragile, total } from '../suivi.js';
 import { ouvrirDetail } from './detail.js';
 import { validerEtape } from './gestes.js';
 import { ligneItem, peindre } from './item.js';
@@ -31,7 +31,7 @@ export function creerParcours({ groupes, courant, nomGroupe, cherche, classe = '
       const x = avancement(m);
       return {
         tous: ['Tous', () => true],
-        reste: ['À finir', i => tours(i) < x.tour],
+        reste: ['À finir', i => x.reste.includes(i)],
         neuf: ['Jamais vus', i => !total(i)],
         fragile: [fragile().nom, i => i.niveau === fragile().cle],
       };

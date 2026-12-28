@@ -33,6 +33,7 @@ class Vue:
         self.aujourdhui = t.jour_local(t.maintenant())
         self.prevus = {e["cle"]: e["passages"] for e in self.reglages["etapes"]}
         self.etapes = list(self.prevus)
+        self.du_tour = [e["cle"] for e in self.reglages["etapes"] if not e["a_part"]]
         self.modules = [m | {"semestre": s} for s in self.programme["semestres"] for m in s["modules"]]
         self.lignes = {i["id"]: i | {"module": m} for m in self.modules for i in m["items"]}
 
@@ -41,14 +42,14 @@ class Vue:
 
     def tours(self, item: str) -> int:
         """Tours bouclés : une étape arrivée à son nombre de tours n'en retient plus aucun."""
-        faits = {e: len(self.faits(item, e)) for e in self.etapes}
+        faits = {e: len(self.faits(item, e)) for e in self.du_tour}
         return min(self.reglages["passages"] if n >= self.prevus[e] else n for e, n in faits.items())
 
     def fin_du_tour(self, item: str, tour: int) -> date | None:
         """Jour de la dernière étape du tour ; rien si aucune n'est datée ou si le tour n'est pas fini."""
         if not tour or self.tours(item) < tour:
             return None
-        jours = (self.faits(item, e)[min(tour, n) - 1] for e, n in self.prevus.items())
+        jours = (self.faits(item, e)[min(tour, self.prevus[e]) - 1] for e in self.du_tour)
         return max((j for j in jours if j), default=None)
 
     def prevu_fait(self, seance: dict, item: str) -> bool:
@@ -105,7 +106,12 @@ def avancement(c, acteur: Acteur, _: Demande) -> dict:
             cible = v.cible(m["id"])
             if cible:
                 manquants = [max(0, cible["tours_vises"] - n) for n in tours]
-                cible |= {"tours_restants": sum(manquants)}
+                a_part = {
+                    e: sum(max(0, v.prevus[e] - len(v.faits(i, e))) for i in items)
+                    for e in v.etapes
+                    if e not in v.du_tour
+                }
+                cible |= {"tours_restants": sum(manquants), "etapes_a_part_restantes": a_part}
             niveaux = defaultdict(int)
             for i in items:
                 niveaux[v.suivi["niveaux"].get(i) or "non_evalue"] += 1
@@ -128,7 +134,13 @@ def avancement(c, acteur: Acteur, _: Demande) -> dict:
         "aujourdhui": v.aujourdhui,
         "programme": v.programme["nom"],
         "tours_suivis": r["passages"],
-        "etapes_d_un_tour": r["etapes"],
+        "etapes_d_un_tour": [
+            {k: e[k] for k in ("cle", "nom", "passages")} for e in r["etapes"] if not e["a_part"]
+        ],
+        # Proposées à partir du tour `apres`, sans obligation.
+        "etapes_a_part": [
+            {k: e[k] for k in ("cle", "nom", "passages", "apres")} for e in r["etapes"] if e["a_part"]
+        ],
         "niveaux_de_maitrise": [{"cle": n["cle"], "nom": n["nom"]} for n in r["niveaux"]],
         "semestres": semestres,
     }
@@ -451,8 +463,8 @@ OUTILS = {
             avancement,
             "Avancement",
             "Où en est la personne : par semestre et par module, tours finis, étapes faites, maîtrise, "
-            "prochain partiel et tours restants. Donne aussi la date du jour, les clés d'étapes et "
-            "de niveaux. À appeler en premier.",
+            "prochain partiel, tours et étapes à part restants. Donne aussi la date du jour, "
+            "les clés d'étapes et de niveaux. À appeler en premier.",
             _L,
         ),
         Outil(

@@ -3,7 +3,7 @@ import { choisirStyle, defaire, regler } from '../actions.js';
 import { el, icone, remplir } from '../dom.js';
 import { preparer } from '../pages/depart.js';
 import { appliquerStyle, styleCourant } from '../styles.js';
-import { pluriel, quand } from '../suivi.js';
+import { compterEtape, pluriel, quand } from '../suivi.js';
 import { barre } from './barre.js';
 
 const MODULES_APERCU = [300, 149, 205]; // teintes montrées dans l'aperçu d'un style
@@ -54,9 +54,15 @@ function compteur(x, cle, maximum, nom, envoi) {
 
 const de = nom => (/^[aeiouyéèê]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
 
-/** Un nombre de tours par étape suivie. */
-const toursParEtape = (profil, etapes = profil.etapes.filter(e => e.suivie)) => etapes.map(e => rangee(`Tours ${de(e.nom)}`,
-  compteur(e, 'passages', profil.passages_max, `tours ${de(e.nom)}`, () => ({ tours: { [e.cle]: e.passages } }))));
+/** Un nombre par étape suivie ; pour ce qui se compte à part, aussi le tour après lequel le proposer. */
+const nombres = (profil, etapes = profil.etapes.filter(e => e.suivie), par = 'item') => etapes.flatMap(e => {
+  const nom = e.a_part ? `${compterEtape(2, e).slice(2)} par ${par}` : `Tours ${de(e.nom)}`;
+  return [
+    rangee(nom.replace(/^./, x => x.toUpperCase()), compteur(e, 'passages', profil.passages_max, nom, () => ({ tours: { [e.cle]: e.passages } }))),
+    e.a_part && e.apres && rangee(`${e.nom} proposé après le tour`,
+      compteur(e, 'apres', profil.passages_max, `tour après lequel proposer le ${e.nom}`, () => ({ apres: { [e.cle]: e.apres } }))),
+  ].filter(Boolean);
+});
 
 /** Choix multiple dont au moins un reste retenu. */
 function choix(profil, cle, identifiant, apres = () => {}) {
@@ -95,9 +101,9 @@ function ajoutGroupe({ id, items, sdd, modules, cree_le: instant }) {
 }
 
 export function carteRevisions(profil) {
-  const tours = el('div', { class: 'regs' }, toursParEtape(profil));
+  const tours = el('div', { class: 'regs' }, nombres(profil));
   return carte('Révisions', 'Ne change que ton affichage. Rien n’est effacé : ce que tu masques revient si tu changes d’avis.',
-    rangee('Étapes suivies', choix(profil, 'etapes', 'cle', () => remplir(tours, ...toursParEtape(profil)))),
+    rangee('Étapes suivies', choix(profil, 'etapes', 'cle', () => remplir(tours, ...nombres(profil)))),
     tours,
     rangee('À l’ouverture', el('select', { 'aria-label': 'Module montré à l’ouverture',
       onchange: e => regler({ semestre: e.target.value || null }, revenir) },
@@ -110,7 +116,7 @@ export function carteRevisions(profil) {
     profil.lot && ajoutGroupe(profil.lot));
 }
 
-export const carteEcos = profil => carte('ECOS', 'Le nombre de tours de chaque étape, pour les SDD.', ...toursParEtape(profil, profil.etapes_ecos));
+export const carteEcos = profil => carte('ECOS', 'Le nombre de tours de chaque étape, pour les SDD.', ...nombres(profil, profil.etapes_ecos, 'SDD'));
 
 export const carteAnnales = profil => carte('Annales', 'Les années à travailler, pour toi.',
   rangee('', choix(profil, 'annees', 'nom')), rangee('Sessions par année',

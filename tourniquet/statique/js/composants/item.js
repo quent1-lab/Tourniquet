@@ -1,6 +1,6 @@
 // La ligne d'un item, ou d'une SDD, dans une liste.
 import { $, el, icone } from '../dom.js';
-import { college, court, fois, lienLisa, niveau, phraseNotes, R, regle, tours } from '../suivi.js';
+import { cela, college, court, fois, lienLisa, niveau, phraseNotes, R, regle, termine, tours } from '../suivi.js';
 import { ton } from './module.js';
 
 const couleurNiveau = (e, n) => (n ? e.style.setProperty('--n', n.couleur) : e.style.removeProperty('--n'));
@@ -38,14 +38,15 @@ export function peindre(i, ligne = $(`.item[data-id="${i.id}"]`)) {
   if (!ligne) return;
   const t = tours(i);
   const n = niveau(i.niveau);
-  ligne.classList.toggle('fini', t >= regle(i).passages);
+  ligne.classList.toggle('fini', termine(i));
   ligne.querySelectorAll('.et').forEach((b, rang) => {
-    const { cle, nom, passages } = regle(i).etapes[rang];
+    const e = regle(i).etapes[rang];
+    const { cle, nom, passages } = e;
     const k = fois(i, cle);
-    b.classList.toggle('reste', k <= t && k < passages);
+    b.classList.toggle('reste', k < passages && (e.a_part ? t >= Math.min((e.apres ?? 0) + k, regle(i).passages) : k <= t));
     b.disabled = k >= passages;
     b.querySelectorAll('b').forEach((s, p) => { s.classList.toggle('ok', p < k); s.classList.toggle('pro', p === k); });
-    b.setAttribute('aria-label', `${nom} : ${k} sur ${passages}${k < passages ? `, valider le tour ${k + 1}` : ', terminé'}`);
+    b.setAttribute('aria-label', `${nom} : ${k} sur ${passages}${k < passages ? `, valider ${cela(e, k + 1)}` : ', terminé'}`);
   });
   $('.niv', ligne).value = i.niveau ?? '';
   couleurNiveau($('.nw', ligne), n);

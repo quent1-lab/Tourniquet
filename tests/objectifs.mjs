@@ -7,8 +7,8 @@ const JOUR = '2026-01-07'; // un mercredi
 const Vraie = Date;
 globalThis.Date = class extends Vraie { constructor(...a) { super(...(a.length ? a : [`${JOUR}T10:00:00`])); } };
 
-const ETAPES = [{ cle: 'fiche', nom: 'Fiche' }, { cle: 'qcm', nom: 'QCM' }, { cle: 'dp', nom: 'DP' }];
-const ECOS = { passages: 4, etapes: [{ cle: 'ecos_fiche', nom: 'Fiche', passages: 4 }, { cle: 'ecos_ent', nom: 'Entraînement', passages: 2 }] };
+const ETAPES = [{ cle: 'fiche', nom: 'Fiche' }, { cle: 'qcm', nom: 'QCM' }, { cle: 'dp', nom: 'DP', a_part: true, apres: 3 }];
+const ECOS = { passages: 4, etapes: [{ cle: 'ecos_fiche', nom: 'Fiche', passages: 4 }, { cle: 'ecos_ent', nom: 'Entraînement', passages: 2, a_part: true }] };
 const REGLAGES = { niveaux: [{ cle: 'a_revoir', nom: 'À revoir' }, { cle: 'acquis', nom: 'Acquis' }], annees: [], sessions: 2, semestre: null };
 const RYTHMES = [['aucun', 0], ['moitie', 15], ['normal', 30], ['renforce', 45]].map(([cle, items]) => ({ cle, nom: cle, items }));
 const dossier = pathToFileURL(`${process.argv[2]}/`).href;
@@ -20,7 +20,7 @@ async function monde({ ecos = { sdd: [], annees: [] }, prevus = [4, 4], n = 40, 
   const module = (id, k) => ({ id, nom: id, numero: 1, teinte: 0, ton: 'base',
     items: Array.from({ length: k }, (_, i) => ({ id: `${id}${i + 1}`, numero: i, libelle: 'x', colleges: [] })) });
   const reponses = {
-    '/api/v1/programme': { reglages: { ...REGLAGES, semestre, passages: Math.max(...prevus), ecos: ECOS, etapes: prevus.map((passages, i) => ({ ...ETAPES[i], passages })) },
+    '/api/v1/programme': { reglages: { ...REGLAGES, semestre, passages: Math.max(...prevus.slice(0, 2)), ecos: ECOS, etapes: prevus.map((passages, i) => ({ ...ETAPES[i], passages })) },
       ecos, semestres: [{ id: 's1', nom: 'S1', modules: [module('A', n), module('B', 10)] }, { id: 's2', nom: 'S2', modules: [module('C', 10)] }] },
     '/api/v1/suivi': { etapes: Object.fromEntries(Object.entries(etapes).map(([i, faits]) => [i, Array.isArray(faits) ? Object.fromEntries(faits.map((f, k) => [ETAPES[k].cle, f])) : faits])),
       niveaux, notes_etapes: [], remarques: {}, annales: [], notes: [], dernier },
@@ -79,18 +79,61 @@ const essais = {
     await monde({ prevus: [3, 3, 2], n: 2, etapes: { A1: trois, A2: deux } });
     const m = suivi.modules[0];
     const x = suivi.avancement(m);
-    assert.deepEqual([x.tour, x.fini, m.items.map(x.part)], [3, false, [.5, 0]]); // le DP ne compte plus dans le tour 3
+    assert.deepEqual([x.tour, x.fini, m.items.map(x.part)], [3, false, [.5, 0]]); // le DP ne compte pas dans le tour
     assert.deepEqual(['fiche', 'qcm', 'dp'].map(e => suivi.pourcent(m, e)), [83, 67, 100]);
     for (const i of m.items) for (const e of ['fiche', 'qcm']) i.faits[e] = ['2026-01-01', '2026-01-02', '2026-01-03'];
     assert.equal(suivi.avancement(m).fini, true);
+    m.items[1].faits.dp = ['2026-01-01'];
+    const fin = suivi.avancement(m);
+    assert.deepEqual([fin.fini, fin.bout, fin.reste.map(i => i.id), m.items.map(fin.part)], [false, true, ['A2'], [1, .5]]);
+    assert.deepEqual([suivi.termine(m.items[0]), suivi.termine(m.items[1]), suivi.phrase(m)[0]], [true, false, 'Encore 1 DP']);
+  },
+  async 'les DP se prévoient, glissés après le tour réglé'() {
+    const partiels = [{ jour: '2026-02-02', modules: { A: 4 } }];
+    await monde({ prevus: [4, 4, 1], n: 8, partiels });
+    const b = o.bilan();
+    assert.equal(o.reste(suivi.modules[0]), 40); // 8 items : 4 tours et 1 DP chacun
+    assert.equal(o.demande(suivi.modules[0]), 40);
+    const dp = b.semaines.map(s => [...s.taches.values()].flat().filter(t => t.etape).length);
+    assert.deepEqual([totaux(b), dp], [[10, 10, 10, 10], [0, 0, 6, 2]]); // après les 24 premiers tours
+    const rangs = (prevus, but) => { suivi.R.etapes[2].passages = prevus; return o.taches(suivi.item('A1'), but).map(t => (t.etape ? 'dp' : t.rang)); };
+    assert.deepEqual(rangs(1, 4), [1, 2, 3, 'dp', 4]);
+    assert.deepEqual(rangs(2, 4), [1, 2, 3, 'dp', 4, 'dp']);
+    assert.deepEqual(rangs(1, 2), [1, 2, 'dp']); // moins de tours visés que le réglage
+    suivi.R.etapes[2].apres = 1;
+    assert.deepEqual(rangs(2, 4), [1, 'dp', 2, 'dp', 3, 4]);
+    assert.deepEqual(rangs(2, 0), []);
+  },
+  async 'un DP fait compte le jour même, sans boucler de tour'() {
+    await monde({ prevus: [4, 4, 1], n: 8, partiels: [{ jour: '2026-02-02', modules: { A: 4 } }],
+      etapes: { A1: [['2026-01-05'], [], ['2026-01-06']], A2: [['2026-01-05'], ['2026-01-06'], []] } });
+    const b = o.bilan();
+    assert.deepEqual([b.but, b.faits, b.enPlus, o.reste(suivi.modules[0])], [10, 2, 0, 38]);
+    assert.deepEqual(b.parts[0].marques.slice(0, 3).map(t => [Boolean(t.fait), t.etape?.cle ?? null]), [[true, null], [true, 'dp'], [false, null]]);
+    assert.deepEqual(Object.entries(o.faitsParJour()).map(([j, l]) => [j, l.length]), [['2026-01-06', 2]]); // la fiche seule attend son QCM
+  },
+  async 'l’avance de la semaine ne revient pas dans le prévu des suivantes'() {
+    await monde({ prevus: [4, 4, 1], n: 2, partiels: [{ jour: '2026-02-02', modules: { A: 1 } }],
+      etapes: { A1: [['2026-01-05'], ['2026-01-05'], ['2026-01-06']] } });
+    const [s, suite] = o.bilan().semaines;
+    assert.deepEqual([s.total, suite.total], [1, 1]); // 4 tâches sur 4 semaines, 2 déjà faites
+    assert.equal(suite.taches.get(suivi.modules[0])[0].item.id, 'A2');
+  },
+  async 'une date de QCM changée déplace le tour au planning'() {
+    await monde({ etapes: { A1: [['2026-01-05'], ['2026-01-06']] } });
+    suivi.item('A1').faits.qcm[0] = '2026-01-02';
+    assert.deepEqual(Object.keys(o.faitsParJour()), ['2026-01-05']);
+    suivi.item('A1').faits.fiche[0] = '2026-01-01';
+    assert.deepEqual(Object.keys(o.faitsParJour()), ['2026-01-02']);
   },
   async 'ECOS : une SDD partagée n’a qu’un suivi, à part des items'() {
     const ecos = { sdd: [{ id: 'x', numero: 14, libelle: 'X' }, { id: 'y', numero: 15, libelle: 'Y' }],
       annees: [{ nom: 'S', modules: [{ id: 'A', sdd: ['x', 'y'] }, { id: 'B', sdd: ['x'] }] }] };
-    const avant = async etapes => { await monde({ n: 2, etapes, partiels: [PARTIEL], ecos }); return JSON.stringify([o.faitsParJour(), o.bilan().faits, o.semestreCourant().id]); };
+    const avant = async etapes => { await monde({ n: 2, etapes, partiels: [PARTIEL], ecos }); return JSON.stringify([o.bilan().but, o.bilan().faits, o.semestreCourant().id]); };
     const vide = await avant({});
     const faits = { ecos_fiche: Array(4).fill(JOUR), ecos_ent: [JOUR, JOUR] };
-    assert.equal(await avant({ x: faits }), vide);
+    assert.equal(await avant({ x: faits }), vide); // l'objectif des partiels ne bouge pas
+    assert.deepEqual([o.bilan().enPlus, o.bilan().ecos, o.faitsParJour()[JOUR].length], [6, 6, 6]); // 4 tours et 2 entraînements, une seule fois
     const [a, b] = suivi.annees[0].modules;
     assert.equal(a.items[0], b.items[0]);
     assert.deepEqual([suivi.avancement(b).fini, suivi.avancement(a).fini, suivi.tours(a.items[0])], [true, false, 4]);
@@ -163,7 +206,7 @@ const essais = {
     const b = o.bilan();
     assert.deepEqual(totaux(b), [10, 10, 10, 10, 5, 5]);
     assert.deepEqual([b.demande, b.des], [10, JOUR]); // l'un après l'autre : rien ne s'additionne
-    const jours = Object.entries(o.prevusParJour(b)).filter(([, l]) => l.some(m => m.id === 'C')).map(([j]) => j).sort();
+    const jours = Object.entries(o.prevusParJour(b)).filter(([, l]) => l.some(x => x.m.id === 'C')).map(([j]) => j).sort();
     assert.ok(jours[0] >= '2026-02-03' && jours.at(-1) < '2026-02-16');
     // Le même semestre n'attend pas.
     await monde({ partiels: [PARTIEL, { jour: '2026-02-16', modules: { B: 1 } }] });

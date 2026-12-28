@@ -1,9 +1,9 @@
 // « Déjà faits » : sélection de plusieurs items dans la liste d'un module, puis leurs tours en une fois.
 import { completer, defaire } from '../actions.js';
 import { $, el, icone, large } from '../dom.js';
-import { compter, regle } from '../suivi.js';
+import { aPart, compter, regle } from '../suivi.js';
 import { barre, fermerBarre } from './barre.js';
-import { choixNiveau, choixTours, commun, indique, lien, partout, refaire } from './tours.js';
+import { choixNiveau, choixTours, commun, indique, lien, partout, refaire, rien } from './tours.js';
 
 const redessiner = () => dispatchEvent(new Event('redessiner'));
 
@@ -28,7 +28,7 @@ export function selection({ items, liste, vus, debut }) {
   const bouton = el('button', { type: 'button', class: 'puce bdeja', 'aria-pressed': 'false', onclick: basculer }, mot === 'SDD' ? 'Déjà faites' : 'Déjà faits');
 
   function basculer() {
-    choix = choix ? null : { pris: new Set(), vise: partout(0, r), niveau: null, parEtape: false, suite: false };
+    choix = choix ? null : { pris: new Set(), vise: rien(r), niveau: null, parEtape: false, suite: false };
     fermerBarre();
     peindre();
     if (choix) debut();
@@ -62,14 +62,17 @@ export function selection({ items, liste, vus, debut }) {
 
   function reglages() {
     const { vise, niveau, parEtape } = choix;
+    const ligneEtape = ({ cle, nom, passages, a_part: seule }) => el('div', { class: `dl${parEtape ? ' et1' : ''}` },
+      el('span', {}, seule && !parEtape ? `${nom} faits` : nom),
+      choixTours(vise[cle], { max: passages, nom, choisir: n => changer({ vise: { ...vise, [cle]: n } }) }));
     return el('div', { class: 'corps' },
       parEtape
-        ? r.etapes.map(({ cle, nom, passages }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
-          choixTours(vise[cle], { max: passages, nom, choisir: n => changer({ vise: { ...vise, [cle]: n } }) })))
+        ? r.etapes.map(e => ligneEtape(e))
         : el('div', { class: 'dl' }, el('span', {}, 'Tours faits'),
-          choixTours(commun([vise], r), { depuis: 1, max: r.passages, nom: 'sélection', choisir: n => changer({ vise: partout(n, r) }) })),
+          choixTours(commun([vise], r), { depuis: 1, max: r.passages, nom: 'sélection', choisir: n => changer({ vise: { ...vise, ...partout(n, r) } }) })),
+      !parEtape && aPart(items[0]).map(e => ligneEtape(e)),
       lien(parEtape ? 'Même nombre partout' : 'Régler par étape', 'etapes',
-        () => changer({ parEtape: !parEtape, vise: parEtape ? partout(commun([vise], r) ?? 0, r) : vise })),
+        () => changer({ parEtape: !parEtape, vise: parEtape ? { ...vise, ...partout(commun([vise], r) ?? 0, r) } : vise })),
       choixNiveau(niveau, 'sélection', n => changer({ niveau: n })));
   }
 
