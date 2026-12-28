@@ -324,6 +324,19 @@ dialog::backdrop{background:var(--voile)}
 .det .colleges{margin-top:8px;color:var(--doux)}
 .hist .plus{grid-row:auto;grid-column:auto;margin:0}
 
+/* Notes d'entraînement */
+.entrainements .defile{padding:0 18px 14px;margin:0}
+.temps{display:block;width:100%;height:auto;overflow:visible}
+.temps line{stroke:var(--creux);stroke-width:1.5}
+.temps polyline{fill:none;stroke:var(--trait);stroke-width:1.5;stroke-linejoin:round}
+.temps circle{fill:var(--encre)}
+.temps text{font:500 12px Figtree,sans-serif;fill:var(--doux)}
+.temps .val{font-weight:700;fill:var(--encre)}
+.temps .val,.temps .seul{text-anchor:middle}
+.temps .fin{text-anchor:end}
+.entrainements h3{font-size:16px;margin:10px 0 2px}
+.repr{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;text-align:left}
+.repr span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Les notes restent lisibles sur une SDD terminée : c'est là qu'on repère ce qui est à reprendre. */
 .fini .notees{color:inherit}
 /* ECOS : une année entière sur la barre des modules, et une étape au nom plus long */

@@ -9,7 +9,7 @@ import { selection } from './lot.js';
 import { bandeau, blocModule, couleur, majModule } from './module.js';
 
 /** `groupes()` : semestres ou années, avec leurs modules ; `courant()` : le module montré d'abord ;
-    `suite(module)` : ce qui suit le bloc du module. */
+    `suite(module, aller)` : ce qui suit le bloc du module ; il reçoit `maj` après chaque geste. */
 export function creerParcours({ groupes, courant, nomGroupe, cherche, classe = '', suite = () => null }) {
   const choix = { module: null, filtre: 'tous', recherche: '', viser: null };
   let oeil;
@@ -58,6 +58,7 @@ export function creerParcours({ groupes, courant, nomGroupe, cherche, classe = '
       peindre(i);
       majModule(m, agir, tourAvant);
       majPuces();
+      dessous?.dispatchEvent(new Event('maj'));
     }
 
     const gestes = {
@@ -118,6 +119,7 @@ export function creerParcours({ groupes, courant, nomGroupe, cherche, classe = '
     const outils = el('div', { class: 'outils' }, champ, lot.bouton, puces);
     const mini = bandeau(m);
     const bloc = blocModule(m, agir);
+    const dessous = suite(m, agir);
     majListe();
 
     oeil?.disconnect();
@@ -131,7 +133,7 @@ export function creerParcours({ groupes, courant, nomGroupe, cherche, classe = '
     return el('div', { variables: { display: 'contents' } }, mini,
       el('div', { class: `sem ${classe}` },
         el('div', { class: 'cote pm', ...couleur(m) },
-          barreModules, bloc, suite(m)),
+          barreModules, bloc, dessous),
         el('div', { class: 'colonne' }, outils, liste)), lot.panneau);
   }
   return { preparer, dessiner };
