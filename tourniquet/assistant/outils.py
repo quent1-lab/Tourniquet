@@ -197,6 +197,7 @@ def lire_planning(c, acteur: Acteur, _: Demande) -> dict:
             for x in p["partiels"]
         ],
         "periodes": p["periodes"],
+        "jours_des_ecos": [x["jour"] for x in p["ecos"]],
         "seances": [
             {k: s[k] for k in ("id", "titre", "jour", "etapes", "par_assistant")}
             | {"items": [v.court(i) | {"fait": v.prevu_fait(s, i)} for i in s["lignes"]]}

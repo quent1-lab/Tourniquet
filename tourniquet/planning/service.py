@@ -27,6 +27,7 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     acteur.exiger(LIRE)
     moi, programme = acteur.utilisateur_id, acteur.programme_id
     p, pm, q, r = t.partiel.c, t.partiel_module.c, t.periode.c, t.rythme.c
+    j = t.jour_ecos.c
     modules: dict = defaultdict(dict)
     for x in c.execute(
         sa.select(pm.partiel_id, pm.module_id, pm.tours)
@@ -51,6 +52,14 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
         "partiels": [dict(x) | {"modules": modules[x["id"]]} for x in partiels],
         "periodes": [dict(x) for x in periodes],
         "seances": _seances(c, acteur),
+        "ecos": [
+            dict(x)
+            for x in c.execute(
+                sa.select(j.id, j.jour)
+                .where(j.utilisateur_id == moi, j.supprime_le.is_(None))
+                .order_by(j.jour, j.id)
+            ).mappings()
+        ],
         "rythmes": _rythmes(c, acteur),
         "types": [{"cle": cle, "nom": nom, "rythme": rythme} for cle, (nom, rythme) in TYPES.items()],
     }
@@ -218,6 +227,16 @@ def noter_seance(
     if prevues:
         c.execute(t.seance_etape.insert(), [{"seance_id": ident, "etape_id": x} for x in prevues])
     return ident
+
+
+def noter_ecos(c, acteur: Acteur, jour: date, ident: int | None = None) -> int:
+    """Indique le jour des ECOS. Il se voit au calendrier, sans rien changer aux objectifs ni au rythme."""
+    acteur.exiger(ECRIRE)
+    return _ecrire(c, acteur, t.jour_ecos, ident, {"jour": _date(jour)})
+
+
+def retirer_ecos(c, acteur: Acteur, ident: int, retire: bool = True) -> None:
+    marquer(c, acteur, t.jour_ecos, ident, retire, ECRIRE)
 
 
 def retirer_seance(c, acteur: Acteur, ident: int, retiree: bool = True) -> None:

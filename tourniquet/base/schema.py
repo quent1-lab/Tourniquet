@@ -410,6 +410,17 @@ partiel_module = sa.Table(
     sa.CheckConstraint("tours > 0", name="tours"),
 )
 
+# À part des partiels : ni objectif, ni début de révisions, ni rythme.
+jour_ecos = sa.Table(
+    "jour_ecos",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True, autoincrement=True),
+    _a_utilisateur(nullable=False, index=True),
+    sa.Column("jour", sa.Date, nullable=False),
+    sa.Column("supprime_le", Instant),
+    sqlite_autoincrement=True,
+)
+
 # Deux périodes qui se recouvrent : celle au plus grand identifiant l'emporte.
 periode = sa.Table(
     "periode",

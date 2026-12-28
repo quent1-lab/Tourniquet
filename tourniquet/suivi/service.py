@@ -16,7 +16,14 @@ TEXTES = "textes:lire"  # remarques et bloc-notes : un accès peut lire le suivi
 REMARQUE_MAX, NOTE_MAX = 2000, 5000
 REPENTIR = timedelta(days=1)  # une note retirée reste récupérable ce temps-là
 # Lignes par personne, bien au-delà de l'usage : un seul compte ne doit pas pouvoir remplir le disque.
-PLAFONDS = {"bloc_note": 1000, "note_annale": 2000, "partiel": 200, "periode": 200, "seance": 1000}
+PLAFONDS = {
+    "bloc_note": 1000,
+    "note_annale": 2000,
+    "partiel": 200,
+    "periode": 200,
+    "seance": 1000,
+    "jour_ecos": 50,
+}
 TEXTES_MAX = 500_000  # caractères, notes et remarques ensemble : elles se lisent d'un seul bloc
 HISTORIQUE = 50  # évaluations gardées par item, les plus récentes
 

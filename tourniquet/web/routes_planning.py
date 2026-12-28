@@ -35,6 +35,10 @@ class Seance(BaseModel):
         return self.etapes if self.etapes is not None else [self.etape] if self.etape else []
 
 
+class Ecos(BaseModel):
+    jour: date
+
+
 class Rythmes(BaseModel):
     items: dict[str, int] = Field(max_length=20)
 
@@ -123,3 +127,27 @@ def retirer_seance(ident: Ident, acteur: Connecte, ctx: Ctx):
 def retablir_seance(ident: Ident, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.retirer_seance(c, acteur, ident, retiree=False)
+
+
+@routes.post("/ecos", status_code=201)
+def ajouter_ecos(corps: Ecos, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        return {"id": service.noter_ecos(c, acteur, corps.jour)}
+
+
+@routes.put("/ecos/{ident}", status_code=204)
+def modifier_ecos(ident: Ident, corps: Ecos, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.noter_ecos(c, acteur, corps.jour, ident)
+
+
+@routes.delete("/ecos/{ident}", status_code=204)
+def retirer_ecos(ident: Ident, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_ecos(c, acteur, ident)
+
+
+@routes.post("/ecos/{ident}/retablir", status_code=204)
+def retablir_ecos(ident: Ident, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.retirer_ecos(c, acteur, ident, retire=False)

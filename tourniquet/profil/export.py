@@ -185,6 +185,7 @@ def _planning(c, acteur: Acteur):
         ]
         for p in x["partiels"]
     ] + [[types[p["type"]], None, p["debut"], p["fin"], rythmes[p["rythme"]], None] for p in x["periodes"]]
+    lignes += [["ECOS", None, e["jour"], None, None, None] for e in x["ecos"]]
     li = t.ligne.c
     noms = {
         x.id: str(x.numero or x.libelle)

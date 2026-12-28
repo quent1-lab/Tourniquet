@@ -25,7 +25,7 @@ async function monde({ ecos = { sdd: [], annees: [] }, prevus = [4, 4], n = 40, 
     '/api/v1/suivi': { etapes: Object.fromEntries(Object.entries(etapes).map(([i, faits]) => [i, Array.isArray(faits) ? Object.fromEntries(faits.map((f, k) => [ETAPES[k].cle, f])) : faits])),
       niveaux, remarques: {}, annales: [], notes: [], dernier },
     '/api/v1/planning': { partiels: partiels.map((p, id) => ({ id, nom: 'P', ...p })), periodes: periodes.map((p, id) => ({ id, type: 'stage', ...p })),
-      seances, rythmes, types: [] },
+      seances, ecos: [], rythmes, types: [] },
   };
   globalThis.fetch = async url => ({ ok: true, status: 200, json: async () => structuredClone(reponses[url]) });
   await suivi.charger();

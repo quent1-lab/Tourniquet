@@ -1,7 +1,7 @@
 // Dernière lecture du serveur, gardée sur l'appareil pour ouvrir le site sans attendre et le consulter hors connexion.
 // Elle s'efface à la déconnexion et ne se rend qu'au compte à qui elle appartient.
 export const CLE = 'copie';
-const FORMAT = 4; // à augmenter si la forme des données change : une copie d'un autre format est ignorée
+const FORMAT = 5; // à augmenter si la forme des données change : une copie d'un autre format est ignorée
 
 /** À qui est la copie, même écrite par une autre version du site. Rien s'il n'y en a pas. */
 export function proprietaire() {

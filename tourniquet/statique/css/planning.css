@@ -81,8 +81,9 @@
 .suivie .hj small{font-weight:700;font-size:14px;color:var(--encre)}
 .auj{box-shadow:inset 0 0 0 2.5px var(--encre)}
 .part{background:var(--encre);color:var(--surencre)}
-.part .hj b,.part .hj small{color:inherit}
-.part .fa{color:var(--encre)}
+.jecos{background:var(--cadre4);color:var(--surencre)}
+.part .hj b,.part .hj small,.jecos .hj b,.jecos .hj small{color:inherit}
+.part .fa,.jecos .fa{color:var(--encre)}
 .np{font-weight:700;font-size:15px;line-height:1.15;overflow-wrap:anywhere}
 .sc{max-width:100%;padding:4px 9px;border-radius:9px;background:var(--surface);color:var(--encre);box-shadow:inset 0 0 0 2px var(--cadre4);font-size:14px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .legende i.sci{width:20px;height:14px;box-shadow:inset 0 0 0 2px var(--cadre4)}
@@ -96,6 +97,7 @@
 .ruban.revisions,.ty.revisions i{background:var(--cadre4);color:var(--surencre)}
 .ty.seance i{box-shadow:inset 0 0 0 2.5px var(--cadre4)}
 .ty.partiel i{background:var(--encre)}
+.ty.ecos i{background:var(--cadre4);border-radius:50%}
 .ts{grid-column:8;grid-row:1/-1;display:flex;flex-direction:column;justify-content:center;padding-left:8px}
 .ts b{font:700 22px/1.1 var(--titre)}
 .ts small{font-size:13px;color:var(--doux)}
@@ -231,6 +233,7 @@
   .sc span{display:none}
   .np{font-size:0}
   .np::after{content:"Partiel";font-size:13px;letter-spacing:-.02em}
+  .jecos .np::after{content:"ECOS"}
   .ruban{height:18px;line-height:18px;margin:0 -3px;padding:0 8px}
   .ruban.deb{margin-left:3px}
   .ruban.fin{margin-right:3px}

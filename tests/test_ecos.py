@@ -1,5 +1,7 @@
 """ECOS : import des SDD, suivi commun à leurs modules, et aucune fuite parmi les items."""
 
+from datetime import date
+
 import pytest
 import sqlalchemy as sa
 from conftest import MDP, SYSTEME, importer
@@ -10,6 +12,7 @@ from tourniquet import base
 from tourniquet.acteur import Acteur
 from tourniquet.assistant.outils import Vue, avancement
 from tourniquet.base import schema as t
+from tourniquet.comptes import service as comptes
 from tourniquet.erreurs import Conflit, Interdit, Introuvable, Invalide
 from tourniquet.planning import service as planning
 from tourniquet.profil import export
@@ -156,6 +159,29 @@ def test_reglages_separes(faire, moi, vues):  # noqa: F811
     assert [e["passages"] for e in r["ecos"]["etapes"]] == [4, 4, 3] and r["passages"] == 2
     with pytest.raises(Invalide):
         faire(profil.regler, moi, etapes=["ecos_fiche"])
+
+
+def test_jour_des_ecos_sans_effet_sur_le_reste(faire, moi, config, moteur):  # noqa: F811
+    avant = faire(planning.lire, moi)
+    ident = faire(planning.noter_ecos, moi, JOUR)
+    apres = faire(planning.lire, moi)
+    assert apres.pop("ecos") == [{"id": ident, "jour": JOUR}] and avant.pop("ecos") == []
+    assert apres == avant  # ni partiel, ni période : les objectifs s'en déduisent
+    assert ["ECOS"] == [x[0] for x in feuilles(faire(export.classeur, moi))["Planning"][1:]]
+    faire(planning.noter_ecos, moi, date(2026, 2, 1), ident)
+    faire(planning.retirer_ecos, moi, ident)
+    assert faire(planning.lire, moi)["ecos"] == []
+    faire(planning.retirer_ecos, moi, ident, retire=False)
+    assert faire(planning.lire, moi)["ecos"][0]["jour"] == date(2026, 2, 1)
+    with TestClient(creer_app(config), headers=ORIGINE) as a:
+        a.post("/api/v1/connexion", json={"email": "admin@exemple.fr", "mot_de_passe": MDP})
+        neuf = a.post("/api/v1/planning/ecos", json={"jour": "2026-03-01"}).json()["id"]
+        assert a.put(f"/api/v1/planning/ecos/{neuf}", json={"jour": "2026-03-02"}).status_code == 204
+        assert a.delete(f"/api/v1/planning/ecos/{neuf}").status_code == 204
+        assert len(a.get("/api/v1/planning").json()["ecos"]) == 1
+        autre = faire(comptes.creer_admin, SYSTEME, "b@exemple.fr", "B", MDP, moi.programme_id)
+    with pytest.raises(Introuvable):
+        faire(planning.noter_ecos, Acteur(autre, "admin", moi.programme_id), JOUR, ident)
 
 
 def test_export_a_part(faire, moi, vues):  # noqa: F811

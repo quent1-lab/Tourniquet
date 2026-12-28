@@ -73,8 +73,9 @@ function caseJour(jour, colonne, { faits, prevus, mois, premier }) {
   const p = choisis ? [] : prevus[jour] ?? []; // la séance choisie remplace la part indicative
   const seance = seances.length > 1 ? `${seances.length} séances` : seances[0]?.titre;
   const partiels = planning.partiels.filter(x => x.jour === jour);
-  const nom = partiels.map(x => x.nom).join(', ');
-  const classes = ['jr', jour === aujourdhui() && 'auj', nom && 'part', mois ? !jour.startsWith(mois) && 'hors' : Number(jour.slice(5, 7)) % 2 !== Number(aujourdhui().slice(5, 7)) % 2 && 'autre'].filter(Boolean).join(' ');
+  const ecos = planning.ecos.some(x => x.jour === jour);
+  const nom = [...partiels.map(x => x.nom), ...(ecos ? ['ECOS'] : [])].join(', ');
+  const classes = ['jr', jour === aujourdhui() && 'auj', nom && (partiels.length ? 'part' : 'jecos'), mois ? !jour.startsWith(mois) && 'hors' : Number(jour.slice(5, 7)) % 2 !== Number(aujourdhui().slice(5, 7)) % 2 && 'autre'].filter(Boolean).join(' ');
   return el('button', { type: 'button', class: classes, 'data-j': jour, 'data-c': jour, variables: { 'grid-column': colonne + 1 },
     'aria-label': [dire(jour), nom, seance && `${seance}, ${pluriel(choisis, 'item')}`, f.length && `${pluriel(f.length, 'item')} ${f.length > 1 ? 'faits' : 'fait'}`, p.length && `environ ${p.length} à faire`].filter(Boolean).join(', '),
     onclick: () => ouvrirJour(jour, p.length, { ajoute }) },

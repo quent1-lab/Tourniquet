@@ -122,6 +122,7 @@ def test_ce_qu_une_personne_peut_accumuler_est_borne(moteur, admin, programme, m
         "partiel": lambda c: planning.noter_partiel(c, moi, "x", jour, {module: 1}),
         "periode": lambda c: planning.noter_periode(c, moi, "stage", jour, jour, rythme),
         "seance": lambda c: planning.noter_seance(c, moi, "x", jour, [item]),
+        "jour_ecos": lambda c: planning.noter_ecos(c, moi, jour),
     }
     assert set(ajouts) == set(suivi.PLAFONDS)
     for nom, ajouter in ajouts.items():

@@ -40,7 +40,7 @@ export const ajouterItem = corps => enLot(async () => (await envoyer('/admin/ite
 export const retirerItem = id => enLot(() => supprimer(`/admin/items/${id}`));
 export const remettreItem = id => enLot(() => envoyer(`/admin/items/${id}/retablir`));
 
-// Planning. `genre` : « partiels », « periodes » ou « seances ».
+// Planning. `genre` : « partiels », « periodes », « seances » ou « ecos ».
 export const ajouterAuPlanning = (genre, corps) => enLot(async () => (await envoyer(`/planning/${genre}`, corps)).id);
 export const modifierAuPlanning = (genre, id, corps) => enLot(() => remplacer(`/planning/${genre}/${id}`, corps));
 export const retirerDuPlanning = (genre, id) => enLot(() => supprimer(`/planning/${genre}/${id}`));
