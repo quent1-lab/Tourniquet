@@ -54,7 +54,7 @@ def _suivi(c, acteur: Acteur, sorte: str):
     moi = acteur.utilisateur_id
     r, m, q, e = t.realisation.c, t.maitrise.c, t.remarque.c, t.etape.c
     etapes = c.execute(
-        sa.select(e.id, e.nom, e.passages)
+        sa.select(e.id, e.nom, e.passages, e.notee)
         .where(e.programme_id == acteur.programme_id, e.type == sorte)
         .order_by(e.ordre)
     ).all()
@@ -83,6 +83,16 @@ def _ecos(c, acteur: Acteur):
     etapes, faits, niveaux, remarques = _suivi(c, acteur, "sdd")
     # Chaque étape a ses colonnes : jusqu'à son nombre de tours, ou à ce qui a été fait au-delà.
     tours = {e.id: max([e.passages] + [k[2] for k in faits if k[1] == e.id]) for e in etapes}
+    r = t.realisation.c
+    notes = {
+        (x.ligne_id, x.etape_id, x.passage): x.note
+        for x in c.execute(
+            sa.select(r.ligne_id, r.etape_id, r.passage, r.note).where(
+                r.utilisateur_id == acteur.utilisateur_id, r.note.is_not(None)
+            )
+        )
+    }
+    notees = [(e, p) for e in etapes if e.notee for p in range(1, tours[e.id] + 1)]
     modules = defaultdict(list)
     for ligne_id, nom in c.execute(
         sa.select(lm.ligne_id, m.nom)
@@ -98,6 +108,7 @@ def _ecos(c, acteur: Acteur):
             x.numero,
             x.libelle + (" (retirée du programme)" if x.archive_le else ""),
             *(faits.get((x.id, e.id, p)) for e in etapes for p in range(1, tours[e.id] + 1)),
+            *(notes.get((x.id, e.id, p)) for e, p in notees),
             niveaux.get(x.id),
             remarques.get(x.id),
         ]
@@ -110,6 +121,7 @@ def _ecos(c, acteur: Acteur):
     ]
     colonnes = [("Modules", 20), ("N°", 6), ("SDD", 50)]
     colonnes += [(f"{e.nom}, tour {p}", 14) for e in etapes for p in range(1, tours[e.id] + 1)]
+    colonnes += [(f"{e.nom}, note {p}", 14) for e, p in notees]
     return [*colonnes, ("Maîtrise", 12), ("Remarque", 50)], lignes
 
 

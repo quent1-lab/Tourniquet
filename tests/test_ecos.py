@@ -149,6 +149,51 @@ def test_les_items_ignorent_les_ecos(faire, moi, ids, lister):  # noqa: F811
     assert (vu_lot["items"], vu_lot["sdd"]) == (0, 3)
 
 
+def test_note_d_un_entrainement(faire, moi, ids, vues, moteur, programme):  # noqa: F811
+    e, sdd14 = "ecos_entrainement", vues[14]
+
+    def notes():
+        return [(x["passage"], x["note"], x["bareme"]) for x in faire(suivi.lire, moi)["notes_etapes"]]
+
+    with pytest.raises(Introuvable):
+        faire(suivi.noter, moi, sdd14, e, 1, 12)  # pas encore validé
+    for p in (1, 2):
+        faire(suivi.valider, moi, sdd14, e, p, JOUR)
+    assert notes() == []  # facultative
+    faire(suivi.noter, moi, sdd14, e, 1, 11)
+    faire(suivi.noter, moi, sdd14, e, 2, 13.456)
+    assert notes() == [(1, 11, 20), (2, 13.46, 20)]
+    for note in (-1, 20.5):
+        with pytest.raises(Invalide):
+            faire(suivi.noter, moi, sdd14, e, 1, note)
+    faire(suivi.valider, moi, sdd14, "ecos_qcm", 1, JOUR)
+    faire(suivi.valider, moi, ids["M01-901-1"], "fiche", 1, JOUR)
+    for ligne, etape in ((sdd14, "ecos_qcm"), (ids["M01-901-1"], "fiche")):
+        with pytest.raises(Invalide):
+            faire(suivi.noter, moi, ligne, etape, 1, 12)
+    autre = faire(comptes.creer_admin, SYSTEME, "b@exemple.fr", "B", MDP, programme)
+    with pytest.raises(Introuvable):
+        faire(suivi.noter, Acteur(autre, "admin", programme), sdd14, e, 1, 12)
+    entete, *lignes = feuilles(faire(export.classeur, moi))["ECOS"]
+    assert {"Entraînement, note 1", "Entraînement, note 2"} <= set(entete)
+    assert lignes[0][-2:] == [11, 13.46]  # ni maîtrise ni remarque après elles
+    faire(suivi.dater, moi, sdd14, e, 1, None)
+    faire(suivi.noter, moi, sdd14, e, 1, None)
+    assert notes() == [(2, 13.46, 20)]
+    faire(suivi.retirer, moi, sdd14, e, 2)
+    faire(suivi.valider, moi, sdd14, e, 2, JOUR)
+    assert notes() == []  # la note est partie avec son tour
+
+
+def test_une_note_suit_son_tour_quand_un_ajout_groupe_se_defait(faire, moi, vues):  # noqa: F811
+    e = "ecos_entrainement"
+    lot = faire(suivi.completer, moi, [{"items": [vues[17]], "etapes": {e: 1}}])
+    faire(suivi.valider, moi, vues[17], e, 2, JOUR)
+    faire(suivi.noter, moi, vues[17], e, 2, 9)
+    faire(suivi.defaire, moi, lot)
+    assert [(x["passage"], x["note"]) for x in faire(suivi.lire, moi)["notes_etapes"]] == [(1, 9)]
+
+
 def test_reglages_separes(faire, moi, vues):  # noqa: F811
     faire(profil.regler, moi, tours={"ecos_entrainement": 3})
     r = faire(profil.reglages, moi)

@@ -39,6 +39,7 @@ export function installer(donnees) {
     parId.set(i.id, Object.assign(i, {
       module,
       faits: Object.fromEntries(etapes.map(e => [e.cle, faits[e.cle] ?? []])),
+      notes: {}, // par étape notée, puis par tour : { note, bareme }
       niveau: suivi.niveaux[i.id] ?? null,
       remarque: suivi.remarques[i.id] ?? '',
     }));
@@ -51,6 +52,10 @@ export function installer(donnees) {
     }
   }
   for (const i of programme.ecos.sdd) suivre(Object.assign(i, { sdd: true, colleges: [] }), null, R.ecos.etapes);
+  for (const { ligne, etape, passage, note, bareme } of suivi.notes_etapes) {
+    const i = parId.get(ligne);
+    if (i) (i.notes[etape] ??= {})[passage] = { note, bareme };
+  }
   annees = programme.ecos.annees.map(a => {
     const annee = { id: a.nom, nom: a.nom };
     annee.modules = a.modules.map(({ id, sdd }) => {
@@ -81,6 +86,8 @@ export function instantane() {
     suivi.niveaux[i.id] = i.niveau;
     suivi.remarques[i.id] = i.remarque;
   }
+  suivi.notes_etapes = [...parId.values()].flatMap(i => Object.entries(i.notes).flatMap(([etape, l]) =>
+    Object.entries(l).map(([passage, n]) => ({ ligne: i.id, etape, passage: Number(passage), ...n }))));
   suivi.annales = modules.flatMap(m => Object.entries(m.annales).flatMap(([cle, l]) => {
     const [annee, session] = cle.split('|');
     return l.map(n => ({ ...n, module: m.id, annee, session: Number(session) }));
@@ -185,6 +192,20 @@ export function etapesDuJour(m) {
 export const niveau = cle => R.niveaux.find(n => n.cle === cle);
 export const fragile = () => R.niveaux[0];
 export const solide = () => R.niveaux.at(-1);
+
+// --- Notes ---
+/** Une note tapée, à la virgule ou au point. Rien si elle n'est pas possible. */
+export function lireNote(texte) {
+  const note = /^\d+([.,]\d+)?$/.test(texte.trim()) ? parseFloat(texte.replace(',', '.')) : NaN;
+  return note >= 0 && note <= R.bareme ? Math.round(note * 100) / 100 : null;
+}
+/** « Entraînement : 11, puis 14 sur 20 ». Vide sans note. */
+export function phraseNotes(i) {
+  return regle(i).etapes.filter(e => e.notee).flatMap(e => {
+    const l = Object.values(i.notes[e.cle] ?? {}); // dans l'ordre des tours
+    return l.length ? [`${e.nom} : ${l.map((n, k) => nombre(n.note) + (n.bareme === l[k + 1]?.bareme ? '' : ` sur ${n.bareme}`)).join(', puis ')}`] : [];
+  }).join('. ');
+}
 
 // --- Annales ---
 export const cleSession = (annee, session) => `${annee}|${session}`;

@@ -1,10 +1,11 @@
 // Tout ce qui concerne un item : dates, maîtrise, remarque. Volet sur PC, feuille basse sur téléphone.
-import { dater, evaluer, remarquer, retirer, valider } from '../actions.js';
+import { dater, evaluer, noter, remarquer, retirer, valider } from '../actions.js';
 import { $, el, icone, remplir } from '../dom.js';
-import { aujourdhui, avancement, fois, lienLisa, R, regle } from '../suivi.js';
+import { aujourdhui, avancement, fois, lienLisa, nombre, R, regle } from '../suivi.js';
 import { fermerBarre } from './barre.js';
 import { droits, ouvrirCorrection } from './correction.js';
 import { ton } from './module.js';
+import { champNote } from './note.js';
 
 const volet = $('dialog');
 let finir = () => {};
@@ -16,6 +17,7 @@ export function ouvrirDetail(i, change, versRemarque = false) {
   const tour = () => avancement(i.module).tour;
   let enregistree = i.remarque;
   let minuteur;
+  let retiree = null; // le tour noté qu'on vient de retirer : { cle, jour, note }, de quoi le remettre
   const garder = () => {
     clearTimeout(minuteur);
     if (i.remarque.trim() === enregistree.trim()) return;
@@ -30,19 +32,35 @@ export function ouvrirDetail(i, change, versRemarque = false) {
     dessiner();
   }
 
-  function etape({ cle, nom, passages }) {
+  function oter(cle) {
+    const jour = i.faits[cle].at(-1);
+    const n = i.notes[cle]?.[i.faits[cle].length];
+    retiree = n ? { cle, jour, note: n.note } : null;
+    retirer(i, cle);
+  }
+  function remettre() {
+    const { cle, jour, note } = retiree;
+    retiree = null;
+    valider(i, cle, jour);
+    noter(i, cle, i.faits[cle].length, note);
+  }
+
+  function etape({ cle, nom, passages, notee }) {
     const n = fois(i, cle);
     return el('div', {}, el('h3', {}, nom),
-      el('div', { class: 'hist' }, i.faits[cle].slice(0, n).map((jour, p) => el('div', { class: ton(p + 1) }, el('i'),
+      el('div', { class: `hist${notee ? ' anoter' : ''}` }, i.faits[cle].slice(0, n).map((jour, p) => el('div', { class: ton(p + 1) }, el('i'),
         el('span', {}, `Tour ${p + 1}`),
         el('input', { type: 'date', max: aujourdhui(), value: jour, 'aria-label': `Date, ${nom}, tour ${p + 1}`,
           onchange(e) {
             if (e.target.value && e.target.validity.valid) agir(() => dater(i, cle, p + 1, e.target.value));
             else e.target.value = jour ?? '';
           } }),
+        notee && champNote(`${nom}, tour ${p + 1}`, i.notes[cle]?.[p + 1], note => agir(() => noter(i, cle, p + 1, note))),
         p === i.faits[cle].length - 1 && el('button', { type: 'button', class: 'plus',
-          'aria-label': `Retirer le tour ${p + 1}, ${nom}`, onclick: () => agir(() => retirer(i, cle)) }, icone('croix'))))),
-      n < passages && el('button', { type: 'button', class: 'ajoute', onclick: () => agir(() => valider(i, cle)) },
+          'aria-label': `Retirer le tour ${p + 1}, ${nom}`, onclick: () => agir(() => oter(cle)) }, icone('croix'))))),
+      retiree?.cle === cle && el('p', { class: 'remettre', role: 'status' }, `Tour ${n + 1} retiré, avec sa note de ${nombre(retiree.note)}.`,
+        el('button', { type: 'button', class: 'lien', onclick: () => agir(remettre) }, 'Remettre')),
+      n < passages && el('button', { type: 'button', class: 'ajoute', onclick: () => agir(() => { retiree = null; valider(i, cle); }) },
         `Valider le tour ${n + 1}`));
   }
 

@@ -8,7 +8,7 @@ REGLAGES = {
         {"cle": "dp", "nom": "DP", "passages": 4, "type": "item"},
         {"cle": "ecos_fiche", "nom": "Fiche", "passages": 4, "type": "sdd"},
         {"cle": "ecos_qcm", "nom": "QCM", "passages": 4, "type": "sdd"},
-        {"cle": "ecos_entrainement", "nom": "Entraînement", "passages": 2, "type": "sdd"},
+        {"cle": "ecos_entrainement", "nom": "Entraînement", "passages": 2, "type": "sdd", "notee": True},
     ],
     "niveaux": [
         {"cle": "a_revoir", "nom": "À revoir", "couleur": "#f2937e"},

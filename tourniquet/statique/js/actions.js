@@ -2,7 +2,7 @@
 // l'ordre. S'il en refuse un, l'écran revient en arrière et le dit.
 import { envoyer, remplacer, supprimer } from './api.js';
 import { barre } from './composants/barre.js';
-import { aujourdhui, cleSession, memoire, notes, oublier } from './suivi.js';
+import { aujourdhui, cleSession, memoire, notes, oublier, R } from './suivi.js';
 
 let file = Promise.resolve();
 export const enAttente = () => file;
@@ -51,8 +51,7 @@ export const commencer = () => envoyer('/profil/depart');
 
 const chemin = i => `/suivi/items/${i.id}`;
 
-export function valider(i, etape) {
-  const jour = aujourdhui();
+export function valider(i, etape, jour = aujourdhui()) {
   const place = i.sdd ? 'derniereSdd' : 'dernier';
   const avant = memoire[place];
   const passage = i.faits[etape].push(jour);
@@ -64,7 +63,21 @@ export function valider(i, etape) {
 export function retirer(i, etape) {
   const passage = i.faits[etape].length;
   const jour = i.faits[etape].pop();
-  enregistrer(() => supprimer(`${chemin(i)}/etapes/${etape}/${passage}`), () => { i.faits[etape][passage - 1] = jour; });
+  const remettreNote = poserNote(i, etape, passage, null); // elle part avec son tour
+  enregistrer(() => supprimer(`${chemin(i)}/etapes/${etape}/${passage}`), () => { i.faits[etape][passage - 1] = jour; remettreNote(); });
+}
+
+function poserNote(i, etape, passage, n) {
+  const l = (i.notes[etape] ??= {});
+  const avant = l[passage];
+  if (n) l[passage] = n; else delete l[passage];
+  return () => { if (avant) l[passage] = avant; else delete l[passage]; };
+}
+
+/** `note` : vide, elle s'efface. */
+export function noter(i, etape, passage, note) {
+  const revenir = poserNote(i, etape, passage, note === null ? null : { note, bareme: R.bareme });
+  enregistrer(() => remplacer(`${chemin(i)}/etapes/${etape}/${passage}/note`, { note }), revenir);
 }
 
 export function dater(i, etape, passage, jour) {

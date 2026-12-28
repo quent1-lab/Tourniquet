@@ -1,6 +1,6 @@
 // La ligne d'un item, ou d'une SDD, dans une liste.
 import { $, el, icone } from '../dom.js';
-import { college, court, fois, lienLisa, niveau, R, regle, tours } from '../suivi.js';
+import { college, court, fois, lienLisa, niveau, phraseNotes, R, regle, tours } from '../suivi.js';
 import { ton } from './module.js';
 
 const couleurNiveau = (e, n) => (n ? e.style.setProperty('--n', n.couleur) : e.style.removeProperty('--n'));
@@ -19,6 +19,7 @@ export function ligneItem(i, { valider, evaluer, detail }, avecModule = false) {
       el('p', {}, avecModule && el('b', {}, `${court(i.module)} `), !i.sdd && college(i),
         autres.length > 0 && el('span', { class: 'aut' }, `, ${autres.slice(0, 2).join(', ')}${autres.length > 2 ? '…' : ''}`),
         el('span', { class: 'nivtxt' })),
+      i.sdd && el('p', { class: 'notees' }),
       el('button', { type: 'button', class: 'rq', title: 'Modifier la remarque', onclick: () => detail(i, true) }, el('span'))),
     el('div', { class: 'ets', variables: { '--ne': etapes.length } }, etapes.map(e =>
       el('button', { type: 'button', class: 'et', onclick: () => valider(i, e.cle) }, el('span', {}, e.nom),
@@ -52,6 +53,10 @@ export function peindre(i, ligne = $(`.item[data-id="${i.id}"]`)) {
   couleurNiveau(texte, n);
   texte.textContent = n?.nom ?? '';
   texte.hidden = !n;
+  if (i.sdd) {
+    $('.notees', ligne).textContent = phraseNotes(i);
+    $('.notees', ligne).hidden = !phraseNotes(i);
+  }
   $('.rq span', ligne).textContent = i.remarque;
   $('.rq', ligne).hidden = !i.remarque.trim();
   ligne.classList.toggle('avecrq', Boolean(i.remarque.trim()));

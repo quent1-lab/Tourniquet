@@ -23,7 +23,7 @@ async function monde({ ecos = { sdd: [], annees: [] }, prevus = [4, 4], n = 40, 
     '/api/v1/programme': { reglages: { ...REGLAGES, semestre, passages: Math.max(...prevus), ecos: ECOS, etapes: prevus.map((passages, i) => ({ ...ETAPES[i], passages })) },
       ecos, semestres: [{ id: 's1', nom: 'S1', modules: [module('A', n), module('B', 10)] }, { id: 's2', nom: 'S2', modules: [module('C', 10)] }] },
     '/api/v1/suivi': { etapes: Object.fromEntries(Object.entries(etapes).map(([i, faits]) => [i, Array.isArray(faits) ? Object.fromEntries(faits.map((f, k) => [ETAPES[k].cle, f])) : faits])),
-      niveaux, remarques: {}, annales: [], notes: [], dernier },
+      niveaux, notes_etapes: [], remarques: {}, annales: [], notes: [], dernier },
     '/api/v1/planning': { partiels: partiels.map((p, id) => ({ id, nom: 'P', ...p })), periodes: periodes.map((p, id) => ({ id, type: 'stage', ...p })),
       seances, ecos: [], rythmes, types: [] },
   };

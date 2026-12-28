@@ -116,7 +116,7 @@ def reglages(c: sa.Connection, acteur: Acteur) -> dict:
         "etapes": [{k: e[k] for k in ("cle", "nom", "passages")} for e in etapes if e["suivie"]],
         "ecos": {
             "passages": _plus_grand(ecos),
-            "etapes": [{k: e[k] for k in ("cle", "nom", "passages")} for e in ecos],
+            "etapes": [{k: e[k] for k in ("cle", "nom", "passages", "notee")} for e in ecos],
         },
         "annees": sorted(a for a, suivie in retenues.items() if suivie),
     }

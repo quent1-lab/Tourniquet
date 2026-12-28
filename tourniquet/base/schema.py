@@ -91,6 +91,8 @@ etape = sa.Table(
     sa.Column("ordre", sa.Integer, nullable=False),
     sa.Column("passages", sa.Integer, nullable=False),  # tours prévus pour cette étape
     sa.Column("type", sa.String(10), nullable=False),  # de quelles lignes : items ou SDD
+    # Chacun de ses tours peut recevoir une note.
+    sa.Column("notee", sa.Boolean(create_constraint=False), nullable=False, server_default=sa.false()),
     sa.UniqueConstraint("programme_id", "cle"),
     sa.CheckConstraint("passages > 0", name="passages"),
     sa.CheckConstraint("type IN ('item', 'sdd')", name="type"),
@@ -332,8 +334,14 @@ realisation = sa.Table(
     sa.Column("passage", sa.Integer, primary_key=True),
     sa.Column("fait_le", sa.Date),  # jour de l'étudiant ; vide si inconnu
     sa.Column("cree_le", Instant, nullable=False),
+    sa.Column("note", sa.Numeric(5, 2, asdecimal=False)),  # facultative, seulement si l'étape est notée
+    sa.Column("bareme", sa.Integer),  # celui du jour, comme pour une annale
     _au_lot(),
     sa.CheckConstraint("passage > 0", name="passage"),
+    sa.CheckConstraint(
+        "(note IS NULL AND bareme IS NULL) OR (bareme IS NOT NULL AND note >= 0 AND note <= bareme)",
+        name="note",
+    ),
 )
 
 # Historique : la ligne au plus grand identifiant vaut aujourd'hui.

@@ -35,6 +35,10 @@ class NoteAnnale(BaseModel):
     note: float = Field(allow_inf_nan=False)
 
 
+class NoteTour(BaseModel):
+    note: float | None = Field(allow_inf_nan=False)
+
+
 class Cible(BaseModel):
     items: list[str] = Field(max_length=2000)
     etapes: dict[str, int] = Field(max_length=50)
@@ -66,6 +70,12 @@ def valider(ligne: str, etape: str, corps: Tour, acteur: Connecte, ctx: Ctx):
 def dater(ligne: str, etape: str, passage: Ident, corps: Jour, acteur: Connecte, ctx: Ctx):
     with ecriture(ctx.moteur) as c:
         service.dater(c, acteur, ligne, etape, passage, corps.date)
+
+
+@routes.put("/items/{ligne}/etapes/{etape}/{passage}/note", status_code=204)
+def noter(ligne: str, etape: str, passage: Ident, corps: NoteTour, acteur: Connecte, ctx: Ctx):
+    with ecriture(ctx.moteur) as c:
+        service.noter(c, acteur, ligne, etape, passage, corps.note)
 
 
 @routes.delete("/items/{ligne}/etapes/{etape}/{passage}", status_code=204)

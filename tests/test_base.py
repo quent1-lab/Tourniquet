@@ -182,7 +182,7 @@ def test_migration_0002_garde_les_donnees(config):
         assert sorted(c.execute(noms).all()) == [("lp1", "Pédiatrie"), ("lp2", "Pédiatrie")]
         assert c.scalar(sa.select(sa.func.count()).select_from(t.college)) == 1
         p = programmes.reglages(c, "p2")
-        assert p["etapes"] == [e | {"passages": 5} for e in reglages["etapes"]]
+        assert p["etapes"] == [e | {"passages": 5, "notee": False} for e in reglages["etapes"]]
         assert p["annees"] == reglages["annees"]
         assert p["niveaux"][1] == {"cle": "acquis", "nom": "Acquis", "couleur": "#6fc29a"}
         assert c.scalars(sa.select(t.session.c.utilisateur_id)).all() == ["u"]

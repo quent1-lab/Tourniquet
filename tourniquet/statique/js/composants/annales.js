@@ -1,6 +1,6 @@
 import { noterAnnale, retirerAnnale } from '../actions.js';
 import { $, el, icone, large, remplir, svg } from '../dom.js';
-import { cleSession, nombre, R, sessionsFaites, sessionsPrevues } from '../suivi.js';
+import { cleSession, lireNote, nombre, R, sessionsFaites, sessionsPrevues } from '../suivi.js';
 import { barre } from './barre.js';
 
 const LARGEUR = 150;
@@ -58,13 +58,13 @@ export function annales(m) {
         } }, icone('croix')))),
       el('form', { onsubmit(e) {
         e.preventDefault();
-        const note = /^\d+([.,]\d+)?$/.test(saisie.value.trim()) ? parseFloat(saisie.value.replace(',', '.')) : NaN;
-        if (!(note >= 0 && note <= R.bareme)) {
+        const note = lireNote(saisie.value);
+        if (note === null) {
           saisie.value = '';
           saisie.placeholder = `Entre 0 et ${R.bareme}`;
           return;
         }
-        noterAnnale(m, annee, s, Math.round(note * 100) / 100);
+        noterAnnale(m, annee, s, note);
         dessiner(true);
       } }, saisie, el('button', { class: 'val' }, 'Ajouter')));
   }

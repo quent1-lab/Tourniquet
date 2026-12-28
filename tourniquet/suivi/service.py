@@ -46,6 +46,12 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
         if etape_id in cles:
             etapes[ligne_id][cles[etape_id]].append(fait_le)
 
+    notes_etapes = c.execute(
+        sa.select(r.ligne_id.label("ligne"), r.etape_id, r.passage, r.note, r.bareme)
+        .where(r.utilisateur_id == moi, r.note.is_not(None), r.etape_id.in_(cles))
+        .order_by(r.ligne_id, r.passage)
+    )
+
     def dernier(sorte: str) -> str | None:
         siennes = [x.id for x in connues if x.type == sorte]
         return c.scalar(
@@ -81,6 +87,16 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     )
     return {
         "etapes": etapes,
+        "notes_etapes": [
+            {
+                "ligne": x.ligne,
+                "etape": cles[x.etape_id],
+                "passage": x.passage,
+                "note": x.note,
+                "bareme": x.bareme,
+            }
+            for x in notes_etapes
+        ],
         "niveaux": dict(niveaux.all()),
         "remarques": dict(remarques.all()) if acteur.peut(TEXTES) else {},
         "annales": [dict(x) for x in annales.mappings()],
@@ -181,6 +197,27 @@ def dater(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: date
         t.realisation.update()
         .where(condition, t.realisation.c.passage == passage)
         .values(fait_le=_date(jour))
+    )
+    if not fait.rowcount:
+        raise Introuvable("Ce tour n'est pas validé.")
+
+
+def noter(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, note: float | None) -> None:
+    """Note un tour déjà validé ; vide, elle s'efface. Elle suit le tour : le retirer l'emporte."""
+    etape_id = trouver_etape(c, acteur, etape, _ligne(c, acteur, ligne_id))
+    if not c.scalar(sa.select(t.etape.c.notee).where(t.etape.c.id == etape_id)):
+        raise Invalide("Cette étape ne se note pas.")
+    bareme = None
+    if note is not None:
+        bareme = profil.reglages(c, acteur)["bareme"]
+        if not 0 <= note <= bareme:
+            raise Invalide(f"La note doit être comprise entre 0 et {bareme}.")
+        note = round(note, 2)
+    condition, _ = _tours(c, acteur, ligne_id, etape_id)
+    fait = c.execute(
+        t.realisation.update()
+        .where(condition, t.realisation.c.passage == passage)
+        .values(note=note, bareme=bareme)
     )
     if not fait.rowcount:
         raise Introuvable("Ce tour n'est pas validé.")
