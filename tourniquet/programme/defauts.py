@@ -3,9 +3,12 @@
 # Une clé est stable et ne se réutilise jamais ; seul le nom affiché peut changer.
 REGLAGES = {
     "etapes": [
-        {"cle": "fiche", "nom": "Fiche", "passages": 4},
-        {"cle": "qcm", "nom": "QCM", "passages": 4},
-        {"cle": "dp", "nom": "DP", "passages": 4},
+        {"cle": "fiche", "nom": "Fiche", "passages": 4, "type": "item"},
+        {"cle": "qcm", "nom": "QCM", "passages": 4, "type": "item"},
+        {"cle": "dp", "nom": "DP", "passages": 4, "type": "item"},
+        {"cle": "ecos_fiche", "nom": "Fiche", "passages": 4, "type": "sdd"},
+        {"cle": "ecos_qcm", "nom": "QCM", "passages": 4, "type": "sdd"},
+        {"cle": "ecos_entrainement", "nom": "Entraînement", "passages": 2, "type": "sdd"},
     ],
     "niveaux": [
         {"cle": "a_revoir", "nom": "À revoir", "couleur": "#f2937e"},

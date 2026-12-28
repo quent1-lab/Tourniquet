@@ -318,3 +318,12 @@ dialog::backdrop{background:var(--voile)}
 .vide{background:none!important;padding:0!important;display:block!important}
 .det .colleges{margin-top:8px;color:var(--doux)}
 .hist .plus{grid-row:auto;grid-column:auto;margin:0}
+
+/* ECOS : une année entière sur la barre des modules, et une étape au nom plus long */
+.ecos .choix{flex-wrap:nowrap;gap:6px}
+.ecos .choix select{padding:0 6px 0 12px;font-size:15px;flex:none}
+.ecos .onglets{min-width:0;padding:4px 3px}
+.ecos .onglets button{padding:0;font-size:15px;min-width:0}
+.ecos .onglets button:disabled{color:var(--trait);cursor:default}
+@media(min-width:1181px){.ecos .ets{grid-template-columns:96px 96px 120px}}
+@media(min-width:1000px) and (max-width:1180px){.ecos .ets{grid-template-columns:78px 78px 104px}}

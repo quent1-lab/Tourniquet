@@ -183,7 +183,7 @@
   .planning{display:flex;flex-direction:column-reverse;gap:20px}
 }
 @media(max-width:999px){
-  .nav a{font-size:12.5px}
+  .nav a{font-size:11.5px}
   .titre h2,.acc .titre h2{font-size:22px}
   .semaine{padding:12px 18px 18px;border-radius:24px}
   .carres{gap:3px;height:30px}

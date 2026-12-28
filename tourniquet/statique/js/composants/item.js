@@ -1,6 +1,6 @@
-// La ligne d'un item sur la page semestre.
+// La ligne d'un item, ou d'une SDD, dans une liste.
 import { $, el, icone } from '../dom.js';
-import { college, court, fois, lienLisa, niveau, R, tours } from '../suivi.js';
+import { college, court, fois, lienLisa, niveau, R, regle, tours } from '../suivi.js';
 import { ton } from './module.js';
 
 const couleurNiveau = (e, n) => (n ? e.style.setProperty('--n', n.couleur) : e.style.removeProperty('--n'));
@@ -10,22 +10,24 @@ export function ligneItem(i, { valider, evaluer, detail }, avecModule = false) {
   const autres = i.colleges.slice(1);
   const lien = lienLisa(i);
   const numero = i.numero ?? '';
+  const nom = `${i.sdd ? 'SDD' : 'item'} ${numero}`;
+  const { etapes } = regle(i);
   const ligne = el('article', { class: 'item', 'data-id': i.id },
     el('span', { class: 'num' }, i.numero ?? '?'),
     el('div', { class: 'nom' },
       el('a', lien ? { href: lien, target: '_blank', rel: 'noreferrer', title: 'Ouvrir la fiche LISA' } : {}, i.libelle),
-      el('p', {}, avecModule && el('b', {}, `${court(i.module)} `), college(i),
+      el('p', {}, avecModule && el('b', {}, `${court(i.module)} `), !i.sdd && college(i),
         autres.length > 0 && el('span', { class: 'aut' }, `, ${autres.slice(0, 2).join(', ')}${autres.length > 2 ? '…' : ''}`),
         el('span', { class: 'nivtxt' })),
       el('button', { type: 'button', class: 'rq', title: 'Modifier la remarque', onclick: () => detail(i, true) }, el('span'))),
-    el('div', { class: 'ets', variables: { '--ne': R.etapes.length } }, R.etapes.map(e =>
+    el('div', { class: 'ets', variables: { '--ne': etapes.length } }, etapes.map(e =>
       el('button', { type: 'button', class: 'et', onclick: () => valider(i, e.cle) }, el('span', {}, e.nom),
         el('span', { class: 'jauge' }, Array.from({ length: e.passages }, () => el('b')))))),
-    el('div', { class: 'nw' }, el('select', { class: 'niv', 'aria-label': `Maîtrise de l’item ${numero}`,
+    el('div', { class: 'nw' }, el('select', { class: 'niv', 'aria-label': `Maîtrise, ${nom}`,
       onchange: e => evaluer(i, e.target.value || null) },
     el('option', { value: '' }, 'Maîtrise'), R.niveaux.map(n => el('option', { value: n.cle }, n.nom)))),
     el('span', { class: 'finitxt' }, 'Terminé'),
-    el('button', { type: 'button', class: 'plus', 'aria-label': `Dates et remarque, item ${numero}`, onclick: () => detail(i) }, icone('note')));
+    el('button', { type: 'button', class: 'plus', 'aria-label': `Dates et remarque, ${nom}`, onclick: () => detail(i) }, icone('note')));
   peindre(i, ligne);
   return ligne;
 }
@@ -35,9 +37,9 @@ export function peindre(i, ligne = $(`.item[data-id="${i.id}"]`)) {
   if (!ligne) return;
   const t = tours(i);
   const n = niveau(i.niveau);
-  ligne.classList.toggle('fini', t >= R.passages);
+  ligne.classList.toggle('fini', t >= regle(i).passages);
   ligne.querySelectorAll('.et').forEach((b, rang) => {
-    const { cle, nom, passages } = R.etapes[rang];
+    const { cle, nom, passages } = regle(i).etapes[rang];
     const k = fois(i, cle);
     b.classList.toggle('reste', k <= t && k < passages);
     b.disabled = k >= passages;

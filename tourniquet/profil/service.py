@@ -41,11 +41,11 @@ def _ecarts(c, acteur: Acteur) -> tuple[dict, set[str], dict[str, bool], dict[st
     return dict(simples.first() or {}), set(masquees), dict(annees.all()), dict(tours.all())
 
 
-def _etapes(communs: dict, masquees: set[str], tours: dict[str, int]) -> list[dict]:
-    """Toutes les étapes du programme, avec le nombre de tours de la personne."""
+def _etapes(communs: list[dict], masquees: set[str], tours: dict[str, int]) -> list[dict]:
+    """Les étapes du programme, avec le nombre de tours de la personne."""
     return [
         e | {"passages": tours.get(e["cle"], e["passages"]), "suivie": e["cle"] not in masquees}
-        for e in communs["etapes"]
+        for e in communs
     ]
 
 
@@ -55,10 +55,11 @@ def _plus_grand(etapes: list[dict]) -> int:
 
 
 def tours_par_etape(c: sa.Connection, acteur: Acteur) -> dict[str, int]:
-    """Tours prévus pour chaque étape, masquées comprises."""
+    """Tours prévus pour chaque étape, des items et des ECOS, masquées comprises."""
     communs = programmes.reglages(c, acteur.programme_id)
     _, masquees, _, tours = _ecarts(c, acteur)
-    return {e["cle"]: e["passages"] for e in _etapes(communs, masquees, tours)}
+    toutes = communs["etapes"] + communs["etapes_ecos"]
+    return {e["cle"]: e["passages"] for e in _etapes(toutes, masquees, tours)}
 
 
 def _suivante(annee: str) -> str | None:
@@ -74,7 +75,8 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     acteur.exiger(LIRE)
     communs = programmes.reglages(c, acteur.programme_id)
     simples, masquees, annees, tours = _ecarts(c, acteur)
-    etapes = _etapes(communs, masquees, tours)
+    etapes = _etapes(communs["etapes"], masquees, tours)
+    ecos = _etapes(communs["etapes_ecos"], set(), tours)
     toutes = {a: True for a in communs["annees"]} | annees
     if toutes and (suivante := _suivante(max(toutes))):
         toutes[suivante] = False
@@ -93,6 +95,7 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
         "semestre": simples.get("semestre"),
         "semestres": [dict(r) for r in semestres.mappings()],
         "etapes": etapes,
+        "etapes_ecos": ecos,
         "annees": [{"nom": a, "suivie": toutes[a]} for a in sorted(toutes)],
     }
 
@@ -102,13 +105,19 @@ def reglages(c: sa.Connection, acteur: Acteur) -> dict:
     acteur.exiger(LIRE)
     communs = programmes.reglages(c, acteur.programme_id)
     simples, masquees, annees, tours = _ecarts(c, acteur)
-    etapes = _etapes(communs, masquees, tours)
+    etapes = _etapes(communs["etapes"], masquees, tours)
+    ecos = _etapes(communs["etapes_ecos"], set(), tours)
     retenues = {a: True for a in communs["annees"]} | annees
+    communs.pop("etapes_ecos")
     return communs | {
         "passages": _plus_grand(etapes),
         "sessions": simples.get("sessions") or communs["sessions"],
         "semestre": simples.get("semestre"),
         "etapes": [{k: e[k] for k in ("cle", "nom", "passages")} for e in etapes if e["suivie"]],
+        "ecos": {
+            "passages": _plus_grand(ecos),
+            "etapes": [{k: e[k] for k in ("cle", "nom", "passages")} for e in ecos],
+        },
         "annees": sorted(a for a, suivie in retenues.items() if suivie),
     }
 
@@ -150,7 +159,8 @@ def regler(c: sa.Connection, acteur: Acteur, **valeurs) -> None:
     if ecarts:
         _ecrire(c, acteur, ecarts)
     if "passages" in valeurs:
-        actuels = tours_par_etape(c, acteur)
+        items = {e["cle"] for e in programmes.reglages(c, acteur.programme_id)["etapes"]}
+        actuels = {cle: n for cle, n in tours_par_etape(c, acteur).items() if cle in items}
         passages = _borner(valeurs["passages"], PASSAGES_MAX)
         if len(set(actuels.values())) > 1:
             raise Conflit("Le nombre de tours se règle maintenant par étape : recharge la page.")
@@ -188,7 +198,9 @@ def _ecrire(c, acteur: Acteur, ecarts: dict) -> None:
 
 def _choisir_etapes(c, acteur: Acteur, cles: list[str] | None) -> None:
     e, m = t.etape.c, t.etape_masquee.c
-    toutes = dict(c.execute(sa.select(e.cle, e.id).where(e.programme_id == acteur.programme_id)).all())
+    toutes = dict(
+        c.execute(sa.select(e.cle, e.id).where(e.programme_id == acteur.programme_id, e.type == "item")).all()
+    )
     if not cles or not set(cles) <= set(toutes):
         raise Invalide("Garde au moins une étape de ton programme.")
     c.execute(

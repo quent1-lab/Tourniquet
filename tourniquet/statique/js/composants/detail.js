@@ -1,7 +1,7 @@
 // Tout ce qui concerne un item : dates, maîtrise, remarque. Volet sur PC, feuille basse sur téléphone.
 import { dater, evaluer, remarquer, retirer, valider } from '../actions.js';
 import { $, el, icone, remplir } from '../dom.js';
-import { aujourdhui, avancement, fois, lienLisa, R } from '../suivi.js';
+import { aujourdhui, avancement, fois, lienLisa, R, regle } from '../suivi.js';
 import { fermerBarre } from './barre.js';
 import { droits, ouvrirCorrection } from './correction.js';
 import { ton } from './module.js';
@@ -52,12 +52,12 @@ export function ouvrirDetail(i, change, versRemarque = false) {
     remplir(volet, el('div', { class: 'det' },
       el('header', {}, el('span', { class: 'num' }, i.numero ?? '?'),
         el('button', { type: 'button', class: 'fermer', 'aria-label': 'Fermer', onclick: () => volet.close() }, icone('croix'))),
-      el('div', {}, el('h2', {}, i.libelle), el('p', { class: 'colleges' }, i.colleges.join(', ') || 'Collège à préciser')),
+      el('div', {}, el('h2', {}, i.libelle), !i.sdd && el('p', { class: 'colleges' }, i.colleges.join(', ') || 'Collège à préciser')),
       lien && el('a', { class: 'lisa', href: lien, target: '_blank', rel: 'noreferrer' }, 'Ouvrir la fiche LISA'),
       el('div', {}, el('h3', {}, 'Maîtrise'), el('div', { class: 'seg' }, R.niveaux.map(n =>
         el('button', { type: 'button', variables: { '--n': n.couleur }, 'aria-pressed': String(i.niveau === n.cle),
           onclick: () => agir(() => evaluer(i, i.niveau === n.cle ? null : n.cle)) }, n.nom)))),
-      R.etapes.map(etape),
+      regle(i).etapes.map(etape),
       el('label', {}, el('h3', {}, 'Remarque'),
         el('textarea', { rows: 3, maxlength: 2000, onblur: garder, oninput(e) {
           i.remarque = e.target.value;
@@ -66,7 +66,7 @@ export function ouvrirDetail(i, change, versRemarque = false) {
           minuteur = setTimeout(garder, 700);
         } }, i.remarque),
         el('small', {}, 'N’écris jamais d’information sur un patient.')),
-      droits.admin && el('div', { class: 'corriger' }, el('button', { type: 'button', class: 'second', onclick() {
+      droits.admin && !i.sdd && el('div', { class: 'corriger' }, el('button', { type: 'button', class: 'second', onclick() {
         garder();
         ouvrirCorrection(i);
       } }, 'Corriger cet item'))));
@@ -75,7 +75,7 @@ export function ouvrirDetail(i, change, versRemarque = false) {
 
   finir = garder;
   volet.className = 'pm';
-  volet.setAttribute('aria-label', 'Détail de l’item');
+  volet.setAttribute('aria-label', i.sdd ? 'Détail de la SDD' : 'Détail de l’item');
   volet.dataset.ton = i.module.ton;
   volet.style.setProperty('--mh', i.module.teinte);
   dessiner();

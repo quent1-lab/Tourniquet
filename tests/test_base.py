@@ -229,7 +229,7 @@ def test_migration_0009_repartit_les_tours(config):
     with base.lecture(m) as c:
         assert compare_metadata(MigrationContext.configure(c), t.metadata) == []
         e, g = t.etape.c, t.etape_reglee.c
-        assert dict(c.execute(sa.select(e.id, e.passages)).all()) == {
+        assert dict(c.execute(sa.select(e.id, e.passages).where(e.type == "item")).all()) == {
             "p1fiche": 4, "p1dp": 4, "p2fiche": 3, "p2dp": 3,
         }  # fmt: skip
         regles = c.execute(sa.select(g.utilisateur_id, g.etape_id, g.passages).order_by(g.etape_id)).all()

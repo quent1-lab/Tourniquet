@@ -10,7 +10,6 @@ import xlsxwriter
 from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
 from tourniquet.planning import service as planning
-from tourniquet.programme import service as programmes
 
 PORTEE = "suivi:lire"
 
@@ -42,6 +41,7 @@ def classeur(c: sa.Connection, acteur: Acteur) -> bytes:
             f.autofilter(0, 0, max(len(lignes), 1), len(colonnes) - 1)
 
         feuille("Items", *_items(c, acteur))
+        feuille("ECOS", *_ecos(c, acteur))
         feuille("Annales", *_annales(c, acteur))
         feuille("Planning", *_planning(c, acteur))
         feuille("Bloc-notes", *_notes(c, acteur))
@@ -49,23 +49,23 @@ def classeur(c: sa.Connection, acteur: Acteur) -> bytes:
     return sortie.getvalue()
 
 
-def _items(c, acteur: Acteur):
+def _suivi(c, acteur: Acteur, sorte: str):
+    """Étapes des items ou des SDD, tours faits, dernier niveau et remarque, par ligne."""
     moi = acteur.utilisateur_id
-    r, m, q, li, mo, s = t.realisation.c, t.maitrise.c, t.remarque.c, t.ligne.c, t.module.c, t.semestre.c
+    r, m, q, e = t.realisation.c, t.maitrise.c, t.remarque.c, t.etape.c
     etapes = c.execute(
-        sa.select(t.etape.c.id, t.etape.c.nom)
-        .where(t.etape.c.programme_id == acteur.programme_id)
-        .order_by(t.etape.c.ordre)
+        sa.select(e.id, e.nom, e.passages)
+        .where(e.programme_id == acteur.programme_id, e.type == sorte)
+        .order_by(e.ordre)
     ).all()
     faits = {
         (x.ligne_id, x.etape_id, x.passage): x.fait_le or "fait"
         for x in c.execute(
-            sa.select(r.ligne_id, r.etape_id, r.passage, r.fait_le).where(r.utilisateur_id == moi)
+            sa.select(r.ligne_id, r.etape_id, r.passage, r.fait_le).where(
+                r.utilisateur_id == moi, r.etape_id.in_([x.id for x in etapes])
+            )
         )
     }
-    tours = max(
-        [e["passages"] for e in programmes.reglages(c, acteur.programme_id)["etapes"]] + [k[2] for k in faits]
-    )
     niveaux = dict(
         c.execute(
             sa.select(m.ligne_id, t.niveau.c.nom)
@@ -75,6 +75,48 @@ def _items(c, acteur: Acteur):
         ).all()
     )
     remarques = dict(c.execute(sa.select(q.ligne_id, q.texte).where(q.utilisateur_id == moi)).all())
+    return etapes, faits, niveaux, remarques
+
+
+def _ecos(c, acteur: Acteur):
+    li, lm, m = t.ligne.c, t.ligne_module.c, t.module.c
+    etapes, faits, niveaux, remarques = _suivi(c, acteur, "sdd")
+    # Chaque étape a ses colonnes : jusqu'à son nombre de tours, ou à ce qui a été fait au-delà.
+    tours = {e.id: max([e.passages] + [k[2] for k in faits if k[1] == e.id]) for e in etapes}
+    modules = defaultdict(list)
+    for ligne_id, nom in c.execute(
+        sa.select(lm.ligne_id, m.nom)
+        .join(t.module, m.id == lm.module_id)
+        .where(lm.programme_id == acteur.programme_id)
+        .order_by(m.ordre)
+    ):
+        modules[ligne_id].append(nom)
+    touches = {k[0] for k in faits} | set(niveaux) | set(remarques)
+    lignes = [
+        [
+            ", ".join(modules[x.id]),
+            x.numero,
+            x.libelle + (" (retirée du programme)" if x.archive_le else ""),
+            *(faits.get((x.id, e.id, p)) for e in etapes for p in range(1, tours[e.id] + 1)),
+            niveaux.get(x.id),
+            remarques.get(x.id),
+        ]
+        for x in c.execute(
+            sa.select(li.id, li.numero, li.libelle, li.archive_le)
+            .where(li.programme_id == acteur.programme_id, li.type == "sdd")
+            .order_by(li.numero)
+        )
+        if not x.archive_le or x.id in touches
+    ]
+    colonnes = [("Modules", 20), ("N°", 6), ("SDD", 50)]
+    colonnes += [(f"{e.nom}, tour {p}", 14) for e in etapes for p in range(1, tours[e.id] + 1)]
+    return [*colonnes, ("Maîtrise", 12), ("Remarque", 50)], lignes
+
+
+def _items(c, acteur: Acteur):
+    li, mo, s = t.ligne.c, t.module.c, t.semestre.c
+    etapes, faits, niveaux, remarques = _suivi(c, acteur, "item")
+    tours = max([e.passages for e in etapes] + [k[2] for k in faits])
     colleges = defaultdict(list)
     lc = t.ligne_college.c
     for ligne_id, nom in c.execute(
@@ -182,5 +224,5 @@ def _historique(c, acteur: Acteur):
         .where(m.utilisateur_id == acteur.utilisateur_id)
         .order_by(m.id)
     )
-    colonnes = [("Le", 12), ("N°", 6), ("Item", 60), ("Maîtrise", 16)]
+    colonnes = [("Le", 12), ("N°", 6), ("Item ou SDD", 60), ("Maîtrise", 16)]
     return colonnes, [[t.jour_local(x.le), x.numero, x.libelle, x.nom or "Plus évalué"] for x in lignes]

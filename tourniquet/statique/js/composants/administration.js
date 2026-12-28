@@ -2,6 +2,7 @@
 import { envoyer, lire } from '../api.js';
 import { enAttente, remettreItem, retirerItem } from '../actions.js';
 import { champ, copier, el, formulaire, remplir } from '../dom.js';
+import { importSdd } from './importsdd.js';
 import { preparerImport } from '../pages/import.js';
 import { pluriel, quand } from '../suivi.js';
 import { barre, changer } from './barre.js';
@@ -95,12 +96,13 @@ export async function carteProgramme() {
           } catch (erreur) { barre(erreur.message); }
         })))));
   }
+  const sdd = importSdd();
   const [{ commande, rapport }] = await Promise.all([preparerImport(relire), relire()]);
   return el('section', { class: 'carte' }, el('h2', {}, 'Programme'),
     el('p', { class: 'aide' }, 'Pour corriger un item, ouvre son détail puis « Corriger cet item ». Un import se relit avant de s’appliquer.'),
     el('div', { class: 'rangee' }, bouton('Ajouter un item', async () => {
       await enAttente();
       try { await ouvrirCorrection(); } catch (erreur) { barre(erreur.message); }
-    }), commande),
-    rapport, retires);
+    }), commande, sdd.commande),
+    rapport, sdd.contenu, retires);
 }

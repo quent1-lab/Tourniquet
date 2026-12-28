@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
+from tourniquet.base.schema import CODE_SDD
 from tourniquet.erreurs import Invalide
 from tourniquet.programme.defauts import TONS, couleur
 
@@ -134,6 +135,8 @@ def lire(donnees: Any) -> Contenu:
             for rang_i, i in enumerate(_liste(m, "items", nom_m), 1):
                 ou = f"{nom_m}, item {rang_i}"
                 code = _texte(i, "id", ou, 60, requis=True)
+                if code.startswith(CODE_SDD):
+                    raise Invalide(f"{ou} : un identifiant ne commence pas par « {CODE_SDD} ».")
                 _ajouter(
                     contenu.lignes,
                     code,

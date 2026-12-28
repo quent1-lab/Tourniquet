@@ -1,5 +1,6 @@
 """Créer et lire un programme."""
 
+import re
 from collections import defaultdict
 
 import sqlalchemy as sa
@@ -40,30 +41,35 @@ def reglages(c: sa.Connection, programme_id: str) -> dict:
     p, e, n, a = t.programme.c, t.etape.c, t.niveau.c, t.annee.c
     simples = c.execute(sa.select(p.sessions, p.bareme, p.lisa).where(p.id == programme_id)).mappings()
     etapes = c.execute(
-        sa.select(e.cle, e.nom, e.passages).where(e.programme_id == programme_id).order_by(e.ordre)
-    )
+        sa.select(e.cle, e.nom, e.passages, e.type).where(e.programme_id == programme_id).order_by(e.ordre)
+    ).mappings()
+    par_type = {"item": [], "sdd": []}
+    for x in etapes:
+        par_type[x["type"]].append({k: x[k] for k in ("cle", "nom", "passages")})
     niveaux = c.execute(
         sa.select(n.cle, n.nom, n.couleur).where(n.programme_id == programme_id).order_by(n.ordre)
     )
     return dict(simples.one()) | {
-        "etapes": [dict(r) for r in etapes.mappings()],
+        "etapes": par_type["item"],
+        "etapes_ecos": par_type["sdd"],
         "niveaux": [dict(r) for r in niveaux.mappings()],
         "annees": list(c.scalars(sa.select(a.nom).where(a.programme_id == programme_id).order_by(a.nom))),
     }
 
 
 def lister(c: sa.Connection, acteur: Acteur) -> list[dict]:
+    """Tous les programmes, celui de l'acteur d'abord : les imports le proposent en premier."""
     acteur.exiger_admin()
     p, f = t.programme.c, t.faculte.c
     nombre = (
         sa.select(sa.func.count())
-        .where(t.ligne.c.programme_id == p.id, t.ligne.c.archive_le.is_(None))
+        .where(t.ligne.c.programme_id == p.id, t.ligne.c.type == "item", t.ligne.c.archive_le.is_(None))
         .scalar_subquery()
     )
     requete = (
         sa.select(p.id, p.nom, f.nom.label("faculte"), nombre.label("items"))
         .select_from(t.programme.join(t.faculte))
-        .order_by(f.nom, p.nom)
+        .order_by(sa.case((p.id == acteur.programme_id, 0), else_=1), f.nom, p.nom)
     )
     return [dict(r) for r in c.execute(requete).mappings()]
 
@@ -96,7 +102,7 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     li = t.ligne.c
     for r in c.execute(
         sa.select(li.id, li.module_id, li.numero, li.libelle, li.page_lisa)
-        .where(li.programme_id == entete.id, li.archive_le.is_(None))
+        .where(li.programme_id == entete.id, li.type == "item", li.archive_le.is_(None))
         .order_by(li.ordre, li.code_import)
     ):
         items[r.module_id].append(
@@ -128,4 +134,40 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
             .order_by(s.ordre, s.code)
         )
     ]
-    return {"id": entete.id, "nom": entete.nom, "semestres": semestres}
+    return {
+        "id": entete.id,
+        "nom": entete.nom,
+        "semestres": semestres,
+        "ecos": _ecos(c, entete.id, semestres),
+    }
+
+
+def _annee(semestre: str) -> str:
+    """« DFASM1 S2 » : DFASM1. Un nom sans numéro de semestre fait une année à lui seul."""
+    return re.sub(r"\s+S\d+$", "", semestre, flags=re.IGNORECASE)
+
+
+def _ecos(c: sa.Connection, programme_id: str, semestres: list[dict]) -> dict:
+    """Les SDD, une seule fois chacune, et leurs modules par année, à partir de la première qui en a."""
+    li, lm = t.ligne.c, t.ligne_module.c
+    sdd = [
+        dict(r)
+        for r in c.execute(
+            sa.select(li.id, li.numero, li.libelle)
+            .where(li.programme_id == programme_id, li.type == "sdd", li.archive_le.is_(None))
+            .order_by(li.numero)
+        ).mappings()
+    ]
+    presentes = {x["id"] for x in sdd}
+    par_module = defaultdict(list)
+    for module_id, ligne_id in c.execute(
+        sa.select(lm.module_id, lm.ligne_id).where(lm.programme_id == programme_id).order_by(lm.ordre)
+    ):
+        if ligne_id in presentes:
+            par_module[module_id].append(ligne_id)
+    annees: dict[str, list] = {}
+    for s in semestres:
+        modules = [{"id": m["id"], "sdd": par_module[m["id"]]} for m in s["modules"]]
+        if annees or any(m["sdd"] for m in modules):
+            annees.setdefault(_annee(s["nom"]), []).extend(modules)
+    return {"sdd": sdd, "annees": [{"nom": nom, "modules": m} for nom, m in annees.items()]}

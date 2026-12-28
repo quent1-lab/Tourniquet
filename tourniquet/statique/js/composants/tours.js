@@ -2,15 +2,15 @@
 import { $, el, remplir } from '../dom.js';
 import { R } from '../suivi.js';
 
-/** Tours voulus par étape : n partout, sans dépasser le nombre de chacune. */
-export const partout = n => Object.fromEntries(R.etapes.map(e => [e.cle, Math.min(n, e.passages)]));
+/** Tours voulus par étape : n partout, sans dépasser le nombre de chacune. `regle` : celle des items, ou des SDD. */
+export const partout = (n, regle = R) => Object.fromEntries(regle.etapes.map(e => [e.cle, Math.min(n, e.passages)]));
 export const indique = vise => Object.values(vise).some(n => n > 0);
 
 /** Le nombre commun à plusieurs choix, ou rien s'ils diffèrent. */
-export function commun(choix) {
+export function commun(choix, regle = R) {
   const n = Math.max(...choix.flatMap(Object.values));
-  const voulu = partout(n);
-  return choix.every(vise => R.etapes.every(e => vise[e.cle] === voulu[e.cle])) ? n : null;
+  const voulu = partout(n, regle);
+  return choix.every(vise => regle.etapes.every(e => vise[e.cle] === voulu[e.cle])) ? n : null;
 }
 
 export function choixTours(valeur, { depuis = 0, max = R.passages, nom, choisir }) {

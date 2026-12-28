@@ -42,3 +42,7 @@ h3+.gens{margin-top:10px}
   .ligne-lien input{flex:none}
   .gens li>.rangee{flex:1 0 100%}
 }
+
+/* Liste de SDD à coller */
+.liste-sdd textarea{display:block;width:100%;margin:10px 0;border:0;border-radius:14px;padding:12px 14px;background:var(--fond);resize:vertical}
+.liste-sdd .bilan{margin-top:14px}

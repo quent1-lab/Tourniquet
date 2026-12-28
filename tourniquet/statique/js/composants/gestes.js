@@ -1,6 +1,6 @@
 // Valider une étape depuis une liste : l'écran suit, la barre permet d'annuler et de dire sa maîtrise.
 import { evaluer, retirer, valider } from '../actions.js';
-import { avancement, fois, prevus, R, tours } from '../suivi.js';
+import { avancement, etapeDe, fois, prevus, R, tours } from '../suivi.js';
 import { barre } from './barre.js';
 import { balayer } from './item.js';
 
@@ -15,9 +15,9 @@ export function validerEtape(i, etape, { ligne, apres, annule = () => {} }) {
   navigator.vibrate?.(8);
   apres(tourModule);
   const annuler = () => { retirer(i, etape); annule(); apres(); };
-  const nom = `Item ${i.numero ?? i.libelle}`;
+  const nom = `${i.sdd ? 'SDD' : 'Item'} ${i.numero ?? i.libelle}`;
   if (tours(i) === avant) {
-    barre(`${nom} : ${R.etapes.find(e => e.cle === etape).nom}, tour ${fois(i, etape)}`, annuler);
+    barre(`${nom} : ${etapeDe(etape).nom}, tour ${fois(i, etape)}`, annuler);
     return null;
   }
   const boucle = avancement(m).fini || avancement(m).tour > tourModule;

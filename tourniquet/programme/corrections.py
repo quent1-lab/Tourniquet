@@ -14,7 +14,7 @@ from tourniquet.programme.importation import ecrire_colleges
 
 
 def _ligne(c, ligne_id: str):
-    r = c.execute(sa.select(t.ligne).where(t.ligne.c.id == ligne_id)).first()
+    r = c.execute(sa.select(t.ligne).where(t.ligne.c.id == ligne_id, t.ligne.c.type == "item")).first()
     if not r:
         raise Introuvable("Cet item n'existe pas.")
     return r
@@ -73,6 +73,7 @@ def ajouter(c: sa.Connection, acteur: Acteur, module_id: str, valeurs: dict) -> 
         t.ligne.insert().values(
             id=ident,
             programme_id=acteur.programme_id,
+            type="item",
             module_id=module_id,
             code_import=f"ici:{ident}",
             ordre=_a_la_fin(c, module_id),

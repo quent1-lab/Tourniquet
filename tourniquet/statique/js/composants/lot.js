@@ -1,7 +1,7 @@
 // « Déjà faits » : sélection de plusieurs items dans la liste d'un module, puis leurs tours en une fois.
 import { completer, defaire } from '../actions.js';
 import { $, el, icone, large } from '../dom.js';
-import { pluriel, R } from '../suivi.js';
+import { compter, regle } from '../suivi.js';
 import { barre, fermerBarre } from './barre.js';
 import { choixNiveau, choixTours, commun, indique, lien, partout, refaire } from './tours.js';
 
@@ -21,12 +21,14 @@ export function annoncer(texte, ident) {
 
 /** `items` et `liste` : ceux du module ; `vus()` : les items affichés ; `debut()` : à l'ouverture. */
 export function selection({ items, liste, vus, debut }) {
+  const r = regle(items[0] ?? {});
+  const [mot, dits] = r === regle({}) ? ['item', 'les items déjà faits'] : ['SDD', 'les SDD déjà faites'];
   let choix = null; // { pris, vise, niveau, parEtape, suite }
-  const panneau = el('div', { class: 'pied lot', hidden: true, role: 'region', 'aria-label': 'Items déjà faits' });
-  const bouton = el('button', { type: 'button', class: 'puce bdeja', 'aria-pressed': 'false', onclick: basculer }, 'Déjà faits');
+  const panneau = el('div', { class: 'pied lot', hidden: true, role: 'region', 'aria-label': mot === 'SDD' ? 'SDD déjà faites' : 'Items déjà faits' });
+  const bouton = el('button', { type: 'button', class: 'puce bdeja', 'aria-pressed': 'false', onclick: basculer }, mot === 'SDD' ? 'Déjà faites' : 'Déjà faits');
 
   function basculer() {
-    choix = choix ? null : { pris: new Set(), vise: partout(0), niveau: null, parEtape: false, suite: false };
+    choix = choix ? null : { pris: new Set(), vise: partout(0, r), niveau: null, parEtape: false, suite: false };
     fermerBarre();
     peindre();
     if (choix) debut();
@@ -51,7 +53,7 @@ export function selection({ items, liste, vus, debut }) {
     try {
       const ident = await completer([{ items: [...pris], etapes: vise, niveau }]);
       redessiner(); // la page se refait, sélection fermée
-      annoncer(`${pluriel(pris.size, 'item')} : tours enregistrés`, ident);
+      annoncer(`${compter(pris.size, items[0])} : tours enregistrés`, ident);
     } catch (erreur) {
       peindre();
       barre(`Pas enregistré. ${erreur.message}`);
@@ -62,12 +64,12 @@ export function selection({ items, liste, vus, debut }) {
     const { vise, niveau, parEtape } = choix;
     return el('div', { class: 'corps' },
       parEtape
-        ? R.etapes.map(({ cle, nom, passages }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
+        ? r.etapes.map(({ cle, nom, passages }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
           choixTours(vise[cle], { max: passages, nom, choisir: n => changer({ vise: { ...vise, [cle]: n } }) })))
         : el('div', { class: 'dl' }, el('span', {}, 'Tours faits'),
-          choixTours(commun([vise]), { depuis: 1, nom: 'sélection', choisir: n => changer({ vise: partout(n) }) })),
+          choixTours(commun([vise], r), { depuis: 1, max: r.passages, nom: 'sélection', choisir: n => changer({ vise: partout(n, r) }) })),
       lien(parEtape ? 'Même nombre partout' : 'Régler par étape', 'etapes',
-        () => changer({ parEtape: !parEtape, vise: parEtape ? partout(commun([vise]) ?? 0) : vise })),
+        () => changer({ parEtape: !parEtape, vise: parEtape ? partout(commun([vise], r) ?? 0, r) : vise })),
       choixNiveau(niveau, 'sélection', n => changer({ niveau: n })));
   }
 
@@ -86,7 +88,7 @@ export function selection({ items, liste, vus, debut }) {
       if (choix) {
         plus.append(el('span', { class: 'prise' }, pris && icone('coche')));
         plus.setAttribute('aria-pressed', String(pris));
-        plus.setAttribute('aria-label', `Choisir l’item ${items.find(i => i.id === ligne.dataset.id).numero ?? ''}`);
+        plus.setAttribute('aria-label', `Choisir, ${mot} ${items.find(i => i.id === ligne.dataset.id).numero ?? ''}`);
       } else {
         plus.removeAttribute('aria-pressed');
         plus.setAttribute('aria-label', plus.dataset.nom);
@@ -99,7 +101,7 @@ export function selection({ items, liste, vus, debut }) {
     // Sur téléphone, les réglages viennent après, pour ne pas cacher la liste pendant qu'on choisit.
     const regler = pris.size > 0 && (large() || suite);
     refaire(panneau,
-      el('div', { class: 'l1' }, el('b', { 'aria-live': 'polite' }, pris.size ? pluriel(pris.size, 'item') : 'Touche les items déjà faits'),
+      el('div', { class: 'l1' }, el('b', { 'aria-live': 'polite' }, pris.size ? compter(pris.size, items[0]) : `Touche ${dits}`),
         affiches.length > 0 && lien(tout ? 'Tout enlever' : `Tout prendre (${affiches.length})`, 'tout', () => {
           affiches.forEach(i => (tout ? pris.delete(i.id) : pris.add(i.id)));
           peindre();

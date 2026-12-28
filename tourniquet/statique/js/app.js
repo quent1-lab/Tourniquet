@@ -8,6 +8,7 @@ import { $, el, icone } from './dom.js';
 import * as accueil from './pages/accueil.js';
 import * as connexion from './pages/connexion.js';
 import * as depart from './pages/depart.js';
+import * as ecos from './pages/ecos.js';
 import * as items from './pages/items.js';
 import * as lien from './pages/lien.js';
 import * as planning from './pages/planning.js';
@@ -18,7 +19,7 @@ import * as suivi from './suivi.js';
 import { suivreVersions } from './version.js';
 
 // Une page : { titre, dessiner(contexte) → élément, suivi : a besoin du programme }. En ajouter une se fait ici.
-const PAGES = { accueil, semestre, items, planning, profil };
+const PAGES = { accueil, semestre, items, ecos, planning, profil };
 const RELIRE = 60_000; // au retour sur l'onglet, délai avant de relire ce qu'un autre appareil a pu changer
 const vue = $('#vue');
 const nav = $('.nav');

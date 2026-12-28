@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import sqlalchemy as sa
 from sqlalchemy.types import TypeDecorator
 
+CODE_SDD = "sdd:"  # début réservé des codes d'import des SDD
 ENTIER_MAX = 2**31 - 1  # le plus grand identifiant, quelle que soit la base
 
 # Des contraintes nommées, sans quoi une migration SQLite ne saurait pas les retrouver.
@@ -89,8 +90,10 @@ etape = sa.Table(
     sa.Column("nom", sa.String(60), nullable=False),
     sa.Column("ordre", sa.Integer, nullable=False),
     sa.Column("passages", sa.Integer, nullable=False),  # tours prévus pour cette étape
+    sa.Column("type", sa.String(10), nullable=False),  # de quelles lignes : items ou SDD
     sa.UniqueConstraint("programme_id", "cle"),
     sa.CheckConstraint("passages > 0", name="passages"),
+    sa.CheckConstraint("type IN ('item', 'sdd')", name="type"),
 )
 
 niveau = sa.Table(
@@ -162,12 +165,14 @@ module = sa.Table(
     sa.CheckConstraint("teinte >= 0 AND teinte < 360", name="teinte"),
 )
 
+# Un item, dans un module ; ou une situation de départ des ECOS (SDD), dans ceux que dit `ligne_module`.
 ligne = sa.Table(
     "ligne",
     metadata,
     _id(),
     sa.Column("programme_id", sa.String(36), nullable=False),
-    sa.Column("module_id", sa.String(36), nullable=False),
+    sa.Column("type", sa.String(10), nullable=False),
+    sa.Column("module_id", sa.String(36)),
     sa.Column("code_import", sa.String(60), nullable=False),
     sa.Column("ordre", sa.Integer, nullable=False),
     sa.Column("numero", sa.Integer),  # numéro national ; peut manquer ou se répéter
@@ -181,8 +186,26 @@ ligne = sa.Table(
     sa.ForeignKeyConstraint(
         ["module_id", "programme_id"], ["module.id", "module.programme_id"], ondelete="RESTRICT"
     ),
+    sa.CheckConstraint(
+        "(type = 'item' AND module_id IS NOT NULL) OR (type = 'sdd' AND module_id IS NULL)", name="type"
+    ),
     sa.Index(None, "module_id", "ordre"),
     sa.Index(None, "programme_id", "numero"),
+)
+
+ligne_module = sa.Table(
+    "ligne_module",
+    metadata,
+    sa.Column("ligne_id", sa.String(36), primary_key=True),
+    sa.Column("module_id", sa.String(36), primary_key=True, index=True),
+    sa.Column("programme_id", sa.String(36), nullable=False),
+    sa.Column("ordre", sa.Integer, nullable=False),
+    sa.ForeignKeyConstraint(
+        ["ligne_id", "programme_id"], ["ligne.id", "ligne.programme_id"], ondelete="RESTRICT"
+    ),
+    sa.ForeignKeyConstraint(
+        ["module_id", "programme_id"], ["module.id", "module.programme_id"], ondelete="RESTRICT"
+    ),
 )
 
 # Les collèges sont nationaux : communs à tous les programmes.

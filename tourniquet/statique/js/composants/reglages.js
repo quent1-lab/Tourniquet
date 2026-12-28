@@ -52,9 +52,11 @@ function compteur(x, cle, maximum, nom, envoi) {
   return el('span', { class: 'compteur' }, moins, valeur, plus);
 }
 
+const de = nom => (/^[aeiouyéèê]/i.test(nom) ? `d’${nom}` : `de ${nom}`);
+
 /** Un nombre de tours par étape suivie. */
-const toursParEtape = profil => profil.etapes.filter(e => e.suivie).map(e => rangee(`Tours de ${e.nom}`,
-  compteur(e, 'passages', profil.passages_max, `tours de ${e.nom}`, () => ({ tours: { [e.cle]: e.passages } }))));
+const toursParEtape = (profil, etapes = profil.etapes.filter(e => e.suivie)) => etapes.map(e => rangee(`Tours ${de(e.nom)}`,
+  compteur(e, 'passages', profil.passages_max, `tours ${de(e.nom)}`, () => ({ tours: { [e.cle]: e.passages } }))));
 
 /** Choix multiple dont au moins un reste retenu. */
 function choix(profil, cle, identifiant, apres = () => {}) {
@@ -75,10 +77,10 @@ function choix(profil, cle, identifiant, apres = () => {}) {
   return el('span', { class: 'choix-multiple' }, boutons);
 }
 
-function ajoutGroupe({ id, items, modules, cree_le: instant }) {
+function ajoutGroupe({ id, items, sdd, modules, cree_le: instant }) {
   return el('div', { class: 'reg' },
     el('span', {}, 'Dernier ajout groupé',
-      el('small', {}, `${pluriel(modules, 'module')}, ${pluriel(items, 'item')}, ${quand(instant).toLowerCase()}`)),
+      el('small', {}, `${items ? `${pluriel(modules, 'module')}, ${pluriel(items, 'item')}` : `${sdd} SDD`}, ${quand(instant).toLowerCase()}`)),
     el('button', { type: 'button', class: 'second', async onclick(e) {
       e.target.disabled = true;
       let texte = 'Ajout groupé annulé';
@@ -107,6 +109,8 @@ export function carteRevisions(profil) {
     } }, 'Indiquer')),
     profil.lot && ajoutGroupe(profil.lot));
 }
+
+export const carteEcos = profil => carte('ECOS', 'Le nombre de tours de chaque étape, pour les SDD.', ...toursParEtape(profil, profil.etapes_ecos));
 
 export const carteAnnales = profil => carte('Annales', 'Les années à travailler, pour toi.',
   rangee('', choix(profil, 'annees', 'nom')), rangee('Sessions par année',

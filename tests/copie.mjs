@@ -20,7 +20,7 @@ garderCopie(null, ['notes']);
 assert.equal(garde.size, 0);
 
 // Une copie sans compte, laissée par une version d'avant, ne bloque pas l'ouverture.
-garde.set('copie', JSON.stringify({ format: 3, le: 0, etat: { compte: null }, donnees: ['notes'] }));
+garde.set('copie', JSON.stringify({ format: 4, le: 0, etat: { compte: null }, donnees: ['notes'] }));
 assert.equal(lireCopie(), null);
 
 // Une autre version du site garde un autre format : la copie est illisible ici, mais on sait encore à qui elle est.

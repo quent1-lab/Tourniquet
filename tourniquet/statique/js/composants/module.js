@@ -1,6 +1,6 @@
-// Le bloc coloré du module, qui fonce à chaque tour bouclé, et ses repères : un trait par item.
+// Le bloc coloré du module, qui fonce à chaque tour bouclé, et ses repères : un trait par item ou par SDD.
 import { $, el, icone, remplir } from '../dom.js';
-import { action, avancement, etapesDuJour, phrase, pluriel, R } from '../suivi.js';
+import { action, avancement, etapesDuJour, phrase, pluriel, regle } from '../suivi.js';
 
 export const couleur = (m, variables = {}) => ({ 'data-ton': m.ton, variables: { '--mh': m.teinte, ...variables } });
 /** Classe du ton d'un tour ; au-delà de quatre tours, le plus foncé. */
@@ -16,10 +16,10 @@ function contenu(m, agir) {
   const x = avancement(m);
   const [titre, suite] = phrase(m);
   const a = action(m);
-  const n = etapesDuJour();
+  const n = etapesDuJour(m);
   return [
     el('div', { class: 'ligne1' }, el('span', {}, m.nom),
-      el('span', {}, n ? `${pluriel(n, 'étape')} aujourd’hui` : `Tour ${x.tour} sur ${R.passages}`)),
+      el('span', {}, n ? `${pluriel(n, 'étape')} aujourd’hui` : `Tour ${x.tour} sur ${regle(m).passages}`)),
     el('p', { class: 'gros', 'aria-live': 'polite' }, titre),
     el('p', {}, suite),
     reperes(m),

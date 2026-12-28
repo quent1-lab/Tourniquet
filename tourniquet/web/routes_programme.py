@@ -7,7 +7,7 @@ from starlette.concurrency import run_in_threadpool
 from tourniquet.base import ecriture, lecture
 from tourniquet.erreurs import Invalide
 from tourniquet.profil import service as profil
-from tourniquet.programme import corrections, importation, service
+from tourniquet.programme import corrections, importation, sdd, service
 from tourniquet.web.contexte import Connecte, Ctx
 
 routes = APIRouter()
@@ -20,6 +20,14 @@ class Simulation(BaseModel):
 
 
 class Application(Simulation):
+    empreinte: str = Field(max_length=64)
+
+
+class ListeSdd(BaseModel):
+    texte: str
+
+
+class ApplicationSdd(ListeSdd):
     empreinte: str = Field(max_length=64)
 
 
@@ -81,6 +89,22 @@ def application(
         return importation.appliquer(
             c, acteur, programme_id, corps.fichier, corps.empreinte, corps.rattachements, corps.ecraser
         ).dict()
+
+
+@routes.post("/admin/programmes/{programme_id}/sdd/simulation")
+def simulation_sdd(
+    programme_id: str, corps: Annotated[ListeSdd, _envoye(ListeSdd)], acteur: Connecte, ctx: Ctx
+):
+    with lecture(ctx.moteur) as c:
+        return sdd.simuler(c, acteur, programme_id, corps.texte)
+
+
+@routes.post("/admin/programmes/{programme_id}/sdd/import")
+def application_sdd(
+    programme_id: str, corps: Annotated[ApplicationSdd, _envoye(ApplicationSdd)], acteur: Connecte, ctx: Ctx
+):
+    with ecriture(ctx.moteur) as c:
+        return sdd.appliquer(c, acteur, programme_id, corps.texte, corps.empreinte)
 
 
 @routes.get("/admin/items/retires")

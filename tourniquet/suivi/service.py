@@ -28,7 +28,8 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     r, e, li = t.realisation.c, t.etape.c, t.ligne.c
 
     # La plus grosse lecture : dans l'ordre de la clé primaire, sans jointure ni tri.
-    cles = dict(c.execute(sa.select(e.id, e.cle).where(e.programme_id == programme)).all())
+    connues = c.execute(sa.select(e.id, e.cle, e.type).where(e.programme_id == programme)).all()
+    cles = {x.id: x.cle for x in connues}
     etapes: dict = defaultdict(lambda: defaultdict(list))
     for ligne_id, etape_id, fait_le in c.execute(
         sa.select(r.ligne_id, r.etape_id, r.fait_le)
@@ -37,12 +38,15 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     ):
         if etape_id in cles:
             etapes[ligne_id][cles[etape_id]].append(fait_le)
-    dernier = c.scalar(
-        sa.select(r.ligne_id)
-        .where(r.utilisateur_id == moi, r.etape_id.in_(cles), r.lot_id.is_(None))
-        .order_by(r.cree_le.desc())
-        .limit(1)
-    )
+
+    def dernier(sorte: str) -> str | None:
+        siennes = [x.id for x in connues if x.type == sorte]
+        return c.scalar(
+            sa.select(r.ligne_id)
+            .where(r.utilisateur_id == moi, r.etape_id.in_(siennes), r.lot_id.is_(None))
+            .order_by(r.cree_le.desc())
+            .limit(1)
+        )
 
     m, n = t.maitrise.c, t.niveau.c
     actuelles = (
@@ -74,7 +78,8 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
         "remarques": dict(remarques.all()) if acteur.peut(TEXTES) else {},
         "annales": [dict(x) for x in annales.mappings()],
         "notes": _notes(c, moi) if acteur.peut(TEXTES) else [],
-        "dernier": dernier,
+        "dernier": dernier("item"),
+        "derniere_sdd": dernier("sdd"),
     }
 
 
@@ -99,21 +104,25 @@ def verifier_place(c, acteur: Acteur, table: sa.Table) -> None:
 # --- Items ---
 
 
-def _ligne(c, acteur: Acteur, ligne_id: str) -> None:
+def _ligne(c, acteur: Acteur, ligne_id: str) -> str:
+    """Vérifie qu'un item ou une SDD est du programme ; rend lequel des deux."""
     acteur.exiger(ECRIRE)
     li = t.ligne.c
     trouvee = c.scalar(
-        sa.select(li.id).where(
+        sa.select(li.type).where(
             li.id == ligne_id, li.programme_id == acteur.programme_id, li.archive_le.is_(None)
         )
     )
     if not trouvee:
         raise Introuvable("Cet item n'est pas dans ton programme.")
+    return trouvee
 
 
-def trouver_etape(c, acteur: Acteur, cle: str) -> str:
+def trouver_etape(c, acteur: Acteur, cle: str, sorte: str = "item") -> str:
     e = t.etape.c
-    ident = c.scalar(sa.select(e.id).where(e.programme_id == acteur.programme_id, e.cle == cle))
+    ident = c.scalar(
+        sa.select(e.id).where(e.programme_id == acteur.programme_id, e.cle == cle, e.type == sorte)
+    )
     if not ident:
         raise Introuvable("Cette étape n'existe pas.")
     return ident
@@ -140,8 +149,7 @@ def _tours(c, acteur: Acteur, ligne_id: str, etape_id: str):
 
 def valider(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: date | None) -> None:
     """Valide un tour. Le refaire ne change rien : un second appareil n'écrase pas la première date."""
-    _ligne(c, acteur, ligne_id)
-    etape_id = trouver_etape(c, acteur, etape)
+    etape_id = trouver_etape(c, acteur, etape, _ligne(c, acteur, ligne_id))
     _, faits = _tours(c, acteur, ligne_id, etape_id)
     if 1 <= passage <= faits:
         return
@@ -160,8 +168,8 @@ def valider(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: da
 
 
 def dater(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: date | None) -> None:
-    _ligne(c, acteur, ligne_id)
-    condition, _ = _tours(c, acteur, ligne_id, trouver_etape(c, acteur, etape))
+    sorte = _ligne(c, acteur, ligne_id)
+    condition, _ = _tours(c, acteur, ligne_id, trouver_etape(c, acteur, etape, sorte))
     fait = c.execute(
         t.realisation.update()
         .where(condition, t.realisation.c.passage == passage)
@@ -173,8 +181,8 @@ def dater(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: date
 
 def retirer(c, acteur: Acteur, ligne_id: str, etape: str, passage: int) -> None:
     """Retire le dernier tour ; sans effet s'il l'est déjà."""
-    _ligne(c, acteur, ligne_id)
-    condition, faits = _tours(c, acteur, ligne_id, trouver_etape(c, acteur, etape))
+    sorte = _ligne(c, acteur, ligne_id)
+    condition, faits = _tours(c, acteur, ligne_id, trouver_etape(c, acteur, etape, sorte))
     if passage > faits:
         return
     if passage < faits:
@@ -245,10 +253,15 @@ def completer(c, acteur: Acteur, cibles: list[dict]) -> int | None:
     r, m, li = t.realisation.c, t.maitrise.c, t.ligne.c
     prevus = profil.tours_par_etape(c, acteur)
     maximum = max(prevus.values())
-    lignes = set(c.scalars(sa.select(li.id).where(li.programme_id == programme, li.archive_le.is_(None))))
-    etapes = dict(
-        c.execute(sa.select(t.etape.c.cle, t.etape.c.id).where(t.etape.c.programme_id == programme)).all()
+    lignes = dict(
+        c.execute(
+            sa.select(li.id, li.type).where(li.programme_id == programme, li.archive_le.is_(None))
+        ).all()
     )
+    etapes, sortes = {}, {}
+    e = t.etape.c
+    for x in c.execute(sa.select(e.id, e.cle, e.type).where(e.programme_id == programme)):
+        etapes[x.cle], sortes[x.cle] = x.id, x.type
     niveaux = dict(
         c.execute(sa.select(t.niveau.c.cle, t.niveau.c.id).where(t.niveau.c.programme_id == programme)).all()
     )
@@ -267,9 +280,10 @@ def completer(c, acteur: Acteur, cibles: list[dict]) -> int | None:
     maintenant = t.maintenant()
     tours, evaluations = [], []
     for cible in cibles:
-        if not set(cible["items"]) <= lignes:
+        if not set(cible["items"]) <= set(lignes):
             raise Introuvable("Un de ces items n'est pas dans ton programme.")
-        if not set(cible["etapes"]) <= set(etapes):
+        voulues = {sortes.get(cle) for cle in cible["etapes"]}
+        if None in voulues or any({lignes[i]} != voulues for i in cible["items"] if voulues):
             raise Introuvable("Cette étape n'existe pas.")
         if any(not 0 <= n <= maximum for n in cible["etapes"].values()):
             raise Invalide(f"Le nombre de tours doit être compris entre 0 et {maximum}.")
@@ -358,7 +372,8 @@ def dernier_lot(c, acteur: Acteur) -> dict | None:
         sa.select(
             t.lot.c.id,
             t.lot.c.cree_le,
-            sa.func.count(li.id).label("items"),
+            sa.func.count(sa.case((li.type == "item", li.id))).label("items"),
+            sa.func.count(sa.case((li.type == "sdd", li.id))).label("sdd"),
             sa.func.count(sa.distinct(li.module_id)).label("modules"),
         )
         .join(restes, restes.c.lot_id == t.lot.c.id)

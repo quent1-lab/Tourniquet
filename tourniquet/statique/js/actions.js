@@ -53,11 +53,12 @@ const chemin = i => `/suivi/items/${i.id}`;
 
 export function valider(i, etape) {
   const jour = aujourdhui();
-  const avant = memoire.dernier;
+  const place = i.sdd ? 'derniereSdd' : 'dernier';
+  const avant = memoire[place];
   const passage = i.faits[etape].push(jour);
-  memoire.dernier = i;
+  memoire[place] = i;
   enregistrer(() => envoyer(`${chemin(i)}/etapes/${etape}`, { passage, date: jour }),
-    () => { i.faits[etape].length = Math.min(i.faits[etape].length, passage - 1); memoire.dernier = avant; });
+    () => { i.faits[etape].length = Math.min(i.faits[etape].length, passage - 1); memoire[place] = avant; });
 }
 
 export function retirer(i, etape) {

@@ -5,7 +5,7 @@ import { carteAssistant } from '../composants/assistant.js';
 import { barre } from '../composants/barre.js';
 import { enColonnes } from '../composants/colonnes.js';
 import { carteInstallation } from '../composants/installation.js';
-import { carteAnnales, carteRevisions, carteStyle } from '../composants/reglages.js';
+import { carteAnnales, carteEcos, carteRevisions, carteStyle } from '../composants/reglages.js';
 import { $, champ, el, formulaire } from '../dom.js';
 
 export const titre = 'Profil';
@@ -82,6 +82,6 @@ export async function dessiner({ etat, demarrer }) {
   const page = el('div', { class: 'profil' }, copie, miseAJour,
     el('p', { class: 'doux' }, `Tourniquet ${version}, logiciel libre sous licence AGPL. `,
       el('a', { href: source, rel: 'noreferrer', target: '_blank' }, 'Code source')));
-  return enColonnes(page, [carteStyle(profil), carteRevisions(profil), carteAnnales(profil), carteCompte(compte, demarrer),
+  return enColonnes(page, [carteStyle(profil), carteRevisions(profil), carteEcos(profil), carteAnnales(profil), carteCompte(compte, demarrer),
     assistant, carteInstallation(), carteDonnees(demarrer), comptes, programme].filter(Boolean));
 }

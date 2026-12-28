@@ -86,7 +86,9 @@ def _etat(c: sa.Connection, programme_id: str) -> dict[str, dict[str, dict]]:
         .order_by(lc.ligne_id, lc.rang)
     ):
         colleges.setdefault(ligne_id, []).append(nom)
-    for r in c.execute(sa.select(t.ligne).where(t.ligne.c.programme_id == programme_id)):
+    for r in c.execute(
+        sa.select(t.ligne).where(t.ligne.c.programme_id == programme_id, t.ligne.c.type == "item")
+    ):
         champs = {k: getattr(r, k) for k in ("ordre", "numero", "libelle", "page_lisa", "note_import")}
         garder(
             "ligne",
@@ -271,7 +273,7 @@ def appliquer(
         if op.sorte == "module":
             champs["semestre_id"] = ids["semestre"][champs.pop("semestre")]
         if op.sorte == "ligne":
-            champs["module_id"] = ids["module"][champs.pop("module")]
+            champs |= {"type": "item", "module_id": ids["module"][champs.pop("module")]}
         champs |= {"importe": op.importe, "archive_le": None}
         champs["code_import" if op.sorte == "ligne" else "code"] = op.code
         ident = op.id or t.nouvel_id()
@@ -296,7 +298,9 @@ def _liberer_codes(c: sa.Connection, programme_id: str, operations: list[_Operat
     li = t.ligne.c
     actuels = {
         r.id: r.code_import
-        for r in c.execute(sa.select(li.id, li.code_import).where(li.programme_id == programme_id))
+        for r in c.execute(
+            sa.select(li.id, li.code_import).where(li.programme_id == programme_id, li.type == "item")
+        )
     }
     par_code = {code: ident for ident, code in actuels.items()}
     for op in operations:

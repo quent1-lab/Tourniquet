@@ -20,6 +20,7 @@ const TRACES = {
   accueil: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z',
   semestre: 'M4 6h16M4 12h16M4 18h10',
   items: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l4.5 4.5',
+  ecos: 'M6 3v5a5 5 0 0 0 10 0V3M11 13v3a5 5 0 0 0 9 0v-2M20 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
   planning: 'M5 5h14v15H5zM5 10h14M9 3v4M15 3v4',
   avant: 'M15 5l-7 7 7 7',
   apres: 'M9 5l7 7-7 7',

@@ -196,7 +196,10 @@ def noter_seance(
     li = t.ligne.c
     connues = c.scalar(
         sa.select(sa.func.count()).where(
-            li.id.in_(lignes), li.programme_id == acteur.programme_id, li.archive_le.is_(None)
+            li.id.in_(lignes),
+            li.programme_id == acteur.programme_id,
+            li.type == "item",
+            li.archive_le.is_(None),
         )
     )
     if connues != len(lignes):
