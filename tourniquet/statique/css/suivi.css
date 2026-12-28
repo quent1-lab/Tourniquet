@@ -121,10 +121,12 @@
   .et:hover .jauge .pro{background:color-mix(in srgb,var(--c) 45%,var(--surface))}
 }
 .et:disabled{cursor:default}
-.niv{height:44px;border:0;border-radius:12px;background:transparent;font-size:14px;padding:0 4px 0 24px;width:100%;cursor:pointer}
+/* Sans appearance:none, Safari ignore la marge de gauche et la pastille recouvre le mot. La flèche est alors à dessiner. */
+.niv{-webkit-appearance:none;appearance:none;height:44px;border:0;border-radius:12px;background:transparent;font-size:14px;padding:0 22px 0 24px;width:100%;cursor:pointer;text-overflow:ellipsis}
 .nw{position:relative}
 .nw::before,.nivtxt::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--n,transparent);box-shadow:inset 0 0 0 1.5px var(--n,var(--trait))}
 .nw::before{position:absolute;left:8px;top:17px;pointer-events:none}
+.nw::after{content:"";position:absolute;right:9px;top:16px;width:7px;height:7px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none}
 .plus{width:44px;height:44px;border-radius:12px;display:grid;place-items:center}
 .plus svg{width:20px}
 .item.boucle::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--ton);animation:balaye .7s var(--sortie) forwards}
