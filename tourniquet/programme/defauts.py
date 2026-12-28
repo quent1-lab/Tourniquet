@@ -2,11 +2,10 @@
 
 # Une clé est stable et ne se réutilise jamais ; seul le nom affiché peut changer.
 REGLAGES = {
-    "passages": 4,
     "etapes": [
-        {"cle": "fiche", "nom": "Fiche"},
-        {"cle": "qcm", "nom": "QCM"},
-        {"cle": "dp", "nom": "DP"},
+        {"cle": "fiche", "nom": "Fiche", "passages": 4},
+        {"cle": "qcm", "nom": "QCM", "passages": 4},
+        {"cle": "dp", "nom": "DP", "passages": 4},
     ],
     "niveaux": [
         {"cle": "a_revoir", "nom": "À revoir", "couleur": "#f2937e"},

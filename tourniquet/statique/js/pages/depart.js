@@ -33,8 +33,8 @@ export function dessiner({ etat }) {
         el('strong', { class: 'pm', ...couleur(m) }, el('i', { class: 'pasti' }), m.nom, el('small', {}, pluriel(m.items.length, 'item'))),
         choixTours(commun([vise[m.id]]), { nom: m.nom, choisir: change(n => { vise[m.id] = partout(n); }) })),
       R.etapes.length > 1 && deplier(m.id, 'Régler par étape'),
-      ouverts.has(m.id) && el('div', { class: 'det3' }, R.etapes.map(({ cle, nom }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
-        choixTours(vise[m.id][cle], { nom: `${nom}, ${m.nom}`, choisir: change(n => { vise[m.id][cle] = n; }) })))));
+      ouverts.has(m.id) && el('div', { class: 'det3' }, R.etapes.map(({ cle, nom, passages }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
+        choixTours(vise[m.id][cle], { max: passages, nom: `${nom}, ${m.nom}`, choisir: change(n => { vise[m.id][cle] = n; }) })))));
   }
 
   function blocSemestre(s) {

@@ -1,13 +1,13 @@
 // Valider une étape depuis une liste : l'écran suit, la barre permet d'annuler et de dire sa maîtrise.
 import { evaluer, retirer, valider } from '../actions.js';
-import { avancement, fois, R, tours } from '../suivi.js';
+import { avancement, fois, prevus, R, tours } from '../suivi.js';
 import { barre } from './barre.js';
 import { balayer } from './item.js';
 
 /** `apres(tourAvant)` accorde la page, `annule()` la prépare à un retour en arrière.
     Rend, si un tour de l'item vient d'être bouclé, `{ boucle }` : le module l'est-il aussi ? */
 export function validerEtape(i, etape, { ligne, apres, annule = () => {} }) {
-  if (fois(i, etape) >= R.passages) return null;
+  if (fois(i, etape) >= prevus(etape)) return null;
   const m = i.module;
   const tourModule = avancement(m).tour;
   const avant = tours(i);

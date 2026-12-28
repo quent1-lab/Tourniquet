@@ -31,8 +31,9 @@
 .reg{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 0;font-weight:600}
 .reg small{display:block;font-weight:400;font-size:14px;color:var(--doux)}
 .aide+.reg{margin-top:6px}
-.reg+.reg{border-top:1.5px solid var(--creux)}
+.reg+.reg,.reg+.regs,.regs+.reg{border-top:1.5px solid var(--creux)}
 .reg:last-child{padding-bottom:0}
+.regs .reg:last-child{padding-bottom:12px}
 .compteur{display:flex;align-items:center;gap:4px}
 .compteur b{min-width:28px;text-align:center;font:700 20px var(--titre)}
 .compteur button{width:44px;height:44px;border-radius:50%;background:var(--fond);font:700 20px var(--titre)}

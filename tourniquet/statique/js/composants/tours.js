@@ -2,19 +2,20 @@
 import { $, el, remplir } from '../dom.js';
 import { R } from '../suivi.js';
 
-/** Tours voulus par étape, tous au même nombre. */
-export const partout = n => Object.fromEntries(R.etapes.map(e => [e.cle, n]));
+/** Tours voulus par étape : n partout, sans dépasser le nombre de chacune. */
+export const partout = n => Object.fromEntries(R.etapes.map(e => [e.cle, Math.min(n, e.passages)]));
 export const indique = vise => Object.values(vise).some(n => n > 0);
 
 /** Le nombre commun à plusieurs choix, ou rien s'ils diffèrent. */
 export function commun(choix) {
-  const valeurs = new Set(choix.flatMap(Object.values));
-  return valeurs.size === 1 ? [...valeurs][0] : null;
+  const n = Math.max(...choix.flatMap(Object.values));
+  const voulu = partout(n);
+  return choix.every(vise => R.etapes.every(e => vise[e.cle] === voulu[e.cle])) ? n : null;
 }
 
-export function choixTours(valeur, { depuis = 0, nom, choisir }) {
+export function choixTours(valeur, { depuis = 0, max = R.passages, nom, choisir }) {
   return el('span', { class: 'tr', role: 'group', 'aria-label': `Tours déjà faits, ${nom}` },
-    Array.from({ length: R.passages - depuis + 1 }, (_, k) => k + depuis).map(n =>
+    Array.from({ length: max - depuis + 1 }, (_, k) => k + depuis).map(n =>
       el('button', { type: 'button', 'data-c': `${nom}|${n}`, 'aria-pressed': String(valeur === n), onclick: () => choisir(n) }, n)));
 }
 

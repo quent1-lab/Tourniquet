@@ -1,26 +1,27 @@
 // Règles du planning, sans navigateur ni serveur. Lancé par test_objectifs.py : node objectifs.mjs <dossier js>
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const JOUR = '2026-01-07'; // un mercredi
 const Vraie = Date;
 globalThis.Date = class extends Vraie { constructor(...a) { super(...(a.length ? a : [`${JOUR}T10:00:00`])); } };
 
-const REGLAGES = { passages: 4, etapes: [{ cle: 'fiche', nom: 'Fiche' }, { cle: 'qcm', nom: 'QCM' }],
-  niveaux: [{ cle: 'a_revoir', nom: 'À revoir' }, { cle: 'acquis', nom: 'Acquis' }], annees: [], sessions: 2, semestre: null };
+const ETAPES = [{ cle: 'fiche', nom: 'Fiche' }, { cle: 'qcm', nom: 'QCM' }, { cle: 'dp', nom: 'DP' }];
+const REGLAGES = { niveaux: [{ cle: 'a_revoir', nom: 'À revoir' }, { cle: 'acquis', nom: 'Acquis' }], annees: [], sessions: 2, semestre: null };
 const RYTHMES = [['aucun', 0], ['moitie', 15], ['normal', 30], ['renforce', 45]].map(([cle, items]) => ({ cle, nom: cle, items }));
 const dossier = pathToFileURL(`${process.argv[2]}/`).href;
 const suivi = await import(`${dossier}suivi.js`);
 const o = await import(`${dossier}objectifs.js`);
 
 /** Deux semestres : A (n items) et B (10) au premier, C (10) au second. Les étapes : { item: [fiche, qcm] }. */
-async function monde({ n = 40, etapes = {}, niveaux = {}, partiels = [], periodes = [], rythmes = RYTHMES, seances = [], semestre = null, dernier = null }) {
+async function monde({ prevus = [4, 4], n = 40, etapes = {}, niveaux = {}, partiels = [], periodes = [], rythmes = RYTHMES, seances = [], semestre = null, dernier = null }) {
   const module = (id, k) => ({ id, nom: id, numero: 1, teinte: 0, ton: 'base',
     items: Array.from({ length: k }, (_, i) => ({ id: `${id}${i + 1}`, numero: i, libelle: 'x', colleges: [] })) });
   const reponses = {
-    '/api/v1/programme': { reglages: { ...REGLAGES, semestre },
+    '/api/v1/programme': { reglages: { ...REGLAGES, semestre, passages: Math.max(...prevus), etapes: prevus.map((passages, i) => ({ ...ETAPES[i], passages })) },
       semestres: [{ id: 's1', nom: 'S1', modules: [module('A', n), module('B', 10)] }, { id: 's2', nom: 'S2', modules: [module('C', 10)] }] },
-    '/api/v1/suivi': { etapes: Object.fromEntries(Object.entries(etapes).map(([i, [fiche, qcm]]) => [i, { fiche, qcm }])),
+    '/api/v1/suivi': { etapes: Object.fromEntries(Object.entries(etapes).map(([i, faits]) => [i, Object.fromEntries(faits.map((f, k) => [ETAPES[k].cle, f]))])),
       niveaux, remarques: {}, annales: [], notes: [], dernier },
     '/api/v1/planning': { partiels: partiels.map((p, id) => ({ id, nom: 'P', ...p })), periodes: periodes.map((p, id) => ({ id, type: 'stage', ...p })),
       seances, rythmes, types: [] },
@@ -62,6 +63,31 @@ const essais = {
     assert.deepEqual(vus(masquee), [true]);
     assert.deepEqual(vus(deux), [false, true]); // la fiche de A1 date d'avant
     assert.deepEqual(o.seancesDu('2026-01-06'), []);
+  },
+  async 'tours par étape : la même table que côté serveur'() {
+    for (const cas of JSON.parse(readFileSync(new URL('tours.json', import.meta.url)))) {
+      await monde({ prevus: cas.prevus, etapes: { A1: cas.faits } });
+      const i = suivi.item('A1');
+      assert.equal(suivi.tours(i), cas.tours, cas.nom);
+      assert.deepEqual(cas.fins.map((_, k) => o.finDuTour(i, k + 1)), cas.fins, cas.nom);
+    }
+  },
+  async 'tours par étape : traits, pourcentages et terminé'() {
+    const deux = [['2026-01-01', '2026-01-02'], ['2026-01-01', '2026-01-02'], ['2026-01-01', '2026-01-02']];
+    const trois = [[...deux[0], '2026-01-03'], deux[1], deux[2]];
+    await monde({ prevus: [3, 3, 2], n: 2, etapes: { A1: trois, A2: deux } });
+    const m = suivi.modules[0];
+    const x = suivi.avancement(m);
+    assert.deepEqual([x.tour, x.fini, m.items.map(x.part)], [3, false, [.5, 0]]); // le DP ne compte plus dans le tour 3
+    assert.deepEqual(['fiche', 'qcm', 'dp'].map(e => suivi.pourcent(m, e)), [83, 67, 100]);
+    for (const i of m.items) for (const e of ['fiche', 'qcm']) i.faits[e] = ['2026-01-01', '2026-01-02', '2026-01-03'];
+    assert.equal(suivi.avancement(m).fini, true);
+  },
+  async 'une séance sur une étape à son nombre n’attend plus rien'() {
+    const seance = { id: 1, titre: 'S', jour: '2026-01-06', etapes: ['fiche', 'qcm'], lignes: ['A1', 'A2'] };
+    await monde({ prevus: [2, 1], seances: [seance], etapes: { A1: [['2026-01-06'], ['2026-01-01']], A2: [['2026-01-01'], ['2026-01-01']] } });
+    const [s] = o.seancesDu('2026-01-06');
+    assert.deepEqual(s.items.map(i => o.prevuFait(s, i)), [true, false]);
   },
   async 'réparti également, sans rien perdre'() {
     await monde({ partiels: [PARTIEL] });

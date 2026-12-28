@@ -71,13 +71,12 @@ programme = sa.Table(
     _id(),
     sa.Column("faculte_id", sa.ForeignKey("faculte.id", ondelete="RESTRICT"), nullable=False),
     sa.Column("nom", sa.String(200), nullable=False),
-    sa.Column("passages", sa.Integer, nullable=False),
     sa.Column("sessions", sa.Integer, nullable=False),
     sa.Column("bareme", sa.Integer, nullable=False),
     sa.Column("lisa", sa.String(300), nullable=False),
     sa.Column("cree_le", Instant, nullable=False),
     sa.UniqueConstraint("faculte_id", "nom"),
-    sa.CheckConstraint("passages > 0 AND sessions > 0 AND bareme > 0", name="reglages"),
+    sa.CheckConstraint("sessions > 0 AND bareme > 0", name="reglages"),
 )
 
 # Une clé d'étape, de niveau ou de rythme est stable et ne se réutilise jamais ; son nom peut changer.
@@ -89,7 +88,9 @@ etape = sa.Table(
     sa.Column("cle", sa.String(30), nullable=False),
     sa.Column("nom", sa.String(60), nullable=False),
     sa.Column("ordre", sa.Integer, nullable=False),
+    sa.Column("passages", sa.Integer, nullable=False),  # tours prévus pour cette étape
     sa.UniqueConstraint("programme_id", "cle"),
+    sa.CheckConstraint("passages > 0", name="passages"),
 )
 
 niveau = sa.Table(
@@ -438,10 +439,9 @@ reglage = sa.Table(
     metadata,
     _a_utilisateur(primary_key=True),
     sa.Column("programme_id", sa.ForeignKey("programme.id", ondelete="RESTRICT"), primary_key=True),
-    sa.Column("passages", sa.Integer),
     sa.Column("sessions", sa.Integer),
     sa.Column("semestre_id", sa.ForeignKey("semestre.id", ondelete="RESTRICT")),  # montré à l'ouverture
-    sa.CheckConstraint("passages > 0 AND sessions > 0", name="nombres"),
+    sa.CheckConstraint("sessions > 0", name="nombres"),
 )
 
 etape_masquee = sa.Table(
@@ -449,6 +449,15 @@ etape_masquee = sa.Table(
     metadata,
     _a_utilisateur(primary_key=True),
     sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT"), primary_key=True),
+)
+
+etape_reglee = sa.Table(
+    "etape_reglee",
+    metadata,
+    _a_utilisateur(primary_key=True),
+    sa.Column("etape_id", sa.ForeignKey("etape.id", ondelete="RESTRICT"), primary_key=True),
+    sa.Column("passages", sa.Integer, nullable=False),
+    sa.CheckConstraint("passages > 0", name="passages"),
 )
 
 # Ajoutée par la personne (suivie) ou retirée de celles du programme (non suivie).

@@ -23,7 +23,7 @@ def creer(c: sa.Connection, acteur: Acteur, faculte: str, nom: str) -> str:
     if c.scalar(sa.select(p.id).where(p.faculte_id == faculte_id, p.nom == nom)):
         raise Conflit("Ce programme existe déjà.")
     ident = t.nouvel_id()
-    simples = {k: REGLAGES[k] for k in ("passages", "sessions", "bareme", "lisa")}
+    simples = {k: REGLAGES[k] for k in ("sessions", "bareme", "lisa")}
     c.execute(
         t.programme.insert().values(
             id=ident, faculte_id=faculte_id, nom=nom, cree_le=t.maintenant(), **simples
@@ -38,10 +38,10 @@ def creer(c: sa.Connection, acteur: Acteur, faculte: str, nom: str) -> str:
 
 def reglages(c: sa.Connection, programme_id: str) -> dict:
     p, e, n, a = t.programme.c, t.etape.c, t.niveau.c, t.annee.c
-    simples = c.execute(
-        sa.select(p.passages, p.sessions, p.bareme, p.lisa).where(p.id == programme_id)
-    ).mappings()
-    etapes = c.execute(sa.select(e.cle, e.nom).where(e.programme_id == programme_id).order_by(e.ordre))
+    simples = c.execute(sa.select(p.sessions, p.bareme, p.lisa).where(p.id == programme_id)).mappings()
+    etapes = c.execute(
+        sa.select(e.cle, e.nom, e.passages).where(e.programme_id == programme_id).order_by(e.ordre)
+    )
     niveaux = c.execute(
         sa.select(n.cle, n.nom, n.couleur).where(n.programme_id == programme_id).order_by(n.ordre)
     )

@@ -1,6 +1,6 @@
 // Ce qu'il reste à faire d'ici les partiels, réparti par semaine. Tout se calcule, rien ne s'enregistre ni ne s'affiche ici.
 // Un jour est une chaîne « 2027-02-05 » : elles se comparent telles quelles.
-import { aujourdhui, avancement, fragile, item, memoire, modules, planning, R, semestres, tours } from './suivi.js';
+import { aujourdhui, avancement, fois, fragile, item, memoire, modules, planning, R, semestres, tours } from './suivi.js';
 
 const REEL_JOURS = 14; // jours passés à un rythme avant d'en donner la moyenne
 const REEL_RECUL = 84; // elle ne regarde pas plus loin
@@ -34,7 +34,7 @@ export const reste = (m, partiel = cible(m)) => somme(m.items, i => manque(i, vi
 /** Un tour est fait le jour de sa dernière étape. Rien si aucune de ses étapes n'est datée (« Tu en es où ? »). */
 export function finDuTour(i, tour) {
   if (!tour || tours(i) < tour) return null;
-  return R.etapes.map(e => i.faits[e.cle][tour - 1]).filter(Boolean).sort().at(-1) ?? null;
+  return R.etapes.map(e => i.faits[e.cle][Math.min(tour, e.passages) - 1]).filter(Boolean).sort().at(-1) ?? null;
 }
 
 /** Tours finis, par jour : { jour: [{ item, tour }] }. */
@@ -178,10 +178,12 @@ export const seancesDu = jour => planning.seances.filter(s => s.jour === jour)
 /** Étapes prévues et suivies ; aucune : le tour entier. */
 export const etapesDe = s => R.etapes.filter(e => s.etapes.includes(e.cle));
 
-/** Un item prévu est fait si chaque étape, ou à défaut un tour entier, porte la date de la séance ou une date plus récente. */
+/** Un item prévu est fait si chaque étape, ou à défaut un tour entier, porte la date de la séance ou une date plus récente.
+    Une étape arrivée à son nombre de tours n'a plus rien à valider. */
 export function prevuFait(s, i) {
-  const etapes = etapesDe(s).map(e => i.faits[e.cle]);
-  return (etapes.length ? etapes : [[finDuTour(i, tours(i))]]).every(jours => jours.some(j => j && j >= s.jour));
+  const recente = jours => jours.some(j => j && j >= s.jour);
+  const etapes = etapesDe(s);
+  return etapes.length ? etapes.every(e => recente(i.faits[e.cle]) || fois(i, e.cle) >= e.passages) : recente([finDuTour(i, tours(i))]);
 }
 
 // --- Semestre et module en cours ---

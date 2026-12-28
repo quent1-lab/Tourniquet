@@ -20,7 +20,7 @@ export function ligneItem(i, { valider, evaluer, detail }, avecModule = false) {
       el('button', { type: 'button', class: 'rq', title: 'Modifier la remarque', onclick: () => detail(i, true) }, el('span'))),
     el('div', { class: 'ets', variables: { '--ne': R.etapes.length } }, R.etapes.map(e =>
       el('button', { type: 'button', class: 'et', onclick: () => valider(i, e.cle) }, el('span', {}, e.nom),
-        el('span', { class: 'jauge' }, Array.from({ length: R.passages }, () => el('b')))))),
+        el('span', { class: 'jauge' }, Array.from({ length: e.passages }, () => el('b')))))),
     el('div', { class: 'nw' }, el('select', { class: 'niv', 'aria-label': `Maîtrise de l’item ${numero}`,
       onchange: e => evaluer(i, e.target.value || null) },
     el('option', { value: '' }, 'Maîtrise'), R.niveaux.map(n => el('option', { value: n.cle }, n.nom)))),
@@ -37,12 +37,12 @@ export function peindre(i, ligne = $(`.item[data-id="${i.id}"]`)) {
   const n = niveau(i.niveau);
   ligne.classList.toggle('fini', t >= R.passages);
   ligne.querySelectorAll('.et').forEach((b, rang) => {
-    const { cle, nom } = R.etapes[rang];
+    const { cle, nom, passages } = R.etapes[rang];
     const k = fois(i, cle);
-    b.classList.toggle('reste', k <= t);
-    b.disabled = k >= R.passages;
+    b.classList.toggle('reste', k <= t && k < passages);
+    b.disabled = k >= passages;
     b.querySelectorAll('b').forEach((s, p) => { s.classList.toggle('ok', p < k); s.classList.toggle('pro', p === k); });
-    b.setAttribute('aria-label', `${nom} : ${k} sur ${R.passages}${k < R.passages ? `, valider le tour ${k + 1}` : ', terminé'}`);
+    b.setAttribute('aria-label', `${nom} : ${k} sur ${passages}${k < passages ? `, valider le tour ${k + 1}` : ', terminé'}`);
   });
   $('.niv', ligne).value = i.niveau ?? '';
   couleurNiveau($('.nw', ligne), n);

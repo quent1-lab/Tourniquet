@@ -62,8 +62,8 @@ export function selection({ items, liste, vus, debut }) {
     const { vise, niveau, parEtape } = choix;
     return el('div', { class: 'corps' },
       parEtape
-        ? R.etapes.map(({ cle, nom }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
-          choixTours(vise[cle], { nom, choisir: n => changer({ vise: { ...vise, [cle]: n } }) })))
+        ? R.etapes.map(({ cle, nom, passages }) => el('div', { class: 'dl et1' }, el('span', {}, nom),
+          choixTours(vise[cle], { max: passages, nom, choisir: n => changer({ vise: { ...vise, [cle]: n } }) })))
         : el('div', { class: 'dl' }, el('span', {}, 'Tours faits'),
           choixTours(commun([vise]), { depuis: 1, nom: 'sélection', choisir: n => changer({ vise: partout(n) }) })),
       lien(parEtape ? 'Même nombre partout' : 'Régler par étape', 'etapes',

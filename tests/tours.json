@@ -1,0 +1,19 @@
+[
+  {"nom": "nombres égaux : l'étape la moins avancée décide", "prevus": [3, 3, 3],
+   "faits": [["2026-01-01", "2026-01-04"], ["2026-01-03"], ["2026-01-02", "2026-01-05"]], "tours": 1, "fins": ["2026-01-03"]},
+  {"nom": "l'étape finie ne retient plus les tours suivants", "prevus": [4, 4, 2],
+   "faits": [["2026-01-01", "2026-01-02", "2026-01-03"], ["2026-01-01", "2026-01-02", "2026-01-04"], ["2026-01-01", "2026-01-02"]],
+   "tours": 3, "fins": ["2026-01-01", "2026-01-02", "2026-01-04"]},
+  {"nom": "la dernière validation d'une étape courte boucle plusieurs tours, à sa date", "prevus": [4, 4, 1],
+   "faits": [["2026-01-01", "2026-01-02", "2026-01-03"], ["2026-01-01", "2026-01-02", "2026-01-03"], ["2026-01-06"]],
+   "tours": 3, "fins": ["2026-01-06", "2026-01-06", "2026-01-06"]},
+  {"nom": "réglage baissé : les tours en trop ne changent ni le compte ni les dates", "prevus": [2, 2, 1],
+   "faits": [["2026-01-01", "2026-01-02", "2026-01-09"], ["2026-01-01", "2026-01-03"], ["2026-01-02", "2026-01-08"]],
+   "tours": 2, "fins": ["2026-01-02", "2026-01-03"]},
+  {"nom": "terminé : chaque étape à son nombre", "prevus": [2, 3, 1],
+   "faits": [["2026-01-01", "2026-01-02"], ["2026-01-01", "2026-01-02", "2026-01-03"], ["2026-01-01"]],
+   "tours": 3, "fins": ["2026-01-01", "2026-01-02", "2026-01-03"]},
+  {"nom": "sans date, le tour compte mais n'a pas de jour", "prevus": [2, 1, 1],
+   "faits": [[null, "2026-01-02"], [null], [null]], "tours": 2, "fins": [null, "2026-01-02"]},
+  {"nom": "rien de fait", "prevus": [4, 4, 2], "faits": [[], [], []], "tours": 0, "fins": []}
+]

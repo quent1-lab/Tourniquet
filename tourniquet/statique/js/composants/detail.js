@@ -30,7 +30,7 @@ export function ouvrirDetail(i, change, versRemarque = false) {
     dessiner();
   }
 
-  function etape({ cle, nom }) {
+  function etape({ cle, nom, passages }) {
     const n = fois(i, cle);
     return el('div', {}, el('h3', {}, nom),
       el('div', { class: 'hist' }, i.faits[cle].slice(0, n).map((jour, p) => el('div', { class: ton(p + 1) }, el('i'),
@@ -42,7 +42,7 @@ export function ouvrirDetail(i, change, versRemarque = false) {
           } }),
         p === i.faits[cle].length - 1 && el('button', { type: 'button', class: 'plus',
           'aria-label': `Retirer le tour ${p + 1}, ${nom}`, onclick: () => agir(() => retirer(i, cle)) }, icone('croix'))))),
-      n < R.passages && el('button', { type: 'button', class: 'ajoute', onclick: () => agir(() => valider(i, cle)) },
+      n < passages && el('button', { type: 'button', class: 'ajoute', onclick: () => agir(() => valider(i, cle)) },
         `Valider le tour ${n + 1}`));
   }
 

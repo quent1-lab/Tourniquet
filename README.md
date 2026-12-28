@@ -37,7 +37,7 @@ La seconde concerne le programme. Un item se corrige depuis son détail : numér
 
 ## Planning
 
-Chacun indique ses partiels, avec une date et le nombre de tours visé pour chaque module, puis ses stages, ses vacances et ses semaines de révision. Tourniquet répartit ce qui reste jusqu'à la veille du partiel : une semaine de stage compte pour moitié, les vacances pour rien, sauf si l'on en décide autrement. Quand deux partiels portent sur des semestres différents, les révisions du second commencent le lendemain du premier, ou à la date qu'on lui donne. Un item compte une fois toutes les étapes du tour faites.
+Chacun indique ses partiels, avec une date et le nombre de tours visé pour chaque module, puis ses stages, ses vacances et ses semaines de révision. Tourniquet répartit ce qui reste jusqu'à la veille du partiel : une semaine de stage compte pour moitié, les vacances pour rien, sauf si l'on en décide autrement. Quand deux partiels portent sur des semestres différents, les révisions du second commencent le lendemain du premier, ou à la date qu'on lui donne. Un item compte une fois toutes les étapes du tour faites ; une étape réglée à moins de tours que les autres n'est plus demandée ensuite.
 
 L'objectif vaut pour la semaine. Le calendrier montre aussi une part par jour, à titre indicatif, à côté de ce qui a vraiment été fait. Une semaine manquée ne s'affiche pas comme un retard, elle s'étale sur les suivantes. Après deux semaines, le site connaît le rythme réel de la personne ; si le planning demande nettement plus, ou dépasse le maximum qu'elle s'est fixé, il propose de viser un tour de moins sur un module.
 
@@ -47,7 +47,7 @@ Pour choisir plutôt que suivre la répartition, on prévoit une séance : un jo
 
 ## Ce que chacun règle pour soi
 
-Depuis la page Profil, chacun choisit son nombre de tours, les étapes et les années d'annales qu'il suit, le semestre montré à l'ouverture et l'un des cinq styles de couleur, dont un sombre. Masquer une étape ou un tour n'efface rien. La base n'enregistre que les écarts aux valeurs du programme : si celui-ci change, les autres réglages suivent.
+Depuis la page Profil, chacun choisit les étapes qu'il suit et le nombre de tours de chacune, les années d'annales, le semestre montré à l'ouverture et l'un des cinq styles de couleur, dont un sombre. Masquer une étape ou un tour n'efface rien. La base n'enregistre que les écarts aux valeurs du programme : si celui-ci change, les autres réglages suivent.
 
 À la première connexion, une page demande où l'on en est : quelqu'un qui arrive en cours de cursus indique ses tours déjà faits par semestre, par module ou par étape, au lieu de cocher chaque item. La même chose se fait ensuite sur plusieurs items choisis dans la liste d'un module. Ces tours s'ajoutent sans date, n'en retirent jamais aucun, et le dernier ajout s'annule d'un bloc depuis le profil.
 

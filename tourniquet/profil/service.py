@@ -9,7 +9,7 @@ import sqlalchemy as sa
 
 from tourniquet.acteur import Acteur
 from tourniquet.base import schema as t
-from tourniquet.erreurs import Introuvable, Invalide
+from tourniquet.erreurs import Conflit, Introuvable, Invalide
 from tourniquet.programme import service as programmes
 
 LIRE, ECRIRE = "suivi:lire", "reglages:ecrire"
@@ -18,11 +18,11 @@ STYLES = {"lilas": "Lilas", "ocean": "Océan", "peche": "Pêche", "sauge": "Saug
 PASSAGES_MAX, SESSIONS_MAX = 8, 4
 
 
-def _ecarts(c, acteur: Acteur) -> tuple[dict, set[str], dict[str, bool]]:
+def _ecarts(c, acteur: Acteur) -> tuple[dict, set[str], dict[str, bool], dict[str, int]]:
     moi, programme = acteur.utilisateur_id, acteur.programme_id
     r, m, a, s = t.reglage.c, t.etape_masquee.c, t.annee_choisie.c, t.semestre.c
     simples = c.execute(
-        sa.select(r.passages, r.sessions, s.id.label("semestre"))
+        sa.select(r.sessions, s.id.label("semestre"))
         .outerjoin(t.semestre, sa.and_(s.id == r.semestre_id, s.archive_le.is_(None)))
         .where(r.utilisateur_id == moi, r.programme_id == programme)
     ).mappings()
@@ -32,7 +32,33 @@ def _ecarts(c, acteur: Acteur) -> tuple[dict, set[str], dict[str, bool]]:
         .where(m.utilisateur_id == moi, t.etape.c.programme_id == programme)
     )
     annees = c.execute(sa.select(a.nom, a.suivie).where(a.utilisateur_id == moi, a.programme_id == programme))
-    return dict(simples.first() or {}), set(masquees), dict(annees.all())
+    g, e = t.etape_reglee.c, t.etape.c
+    tours = c.execute(
+        sa.select(e.cle, g.passages)
+        .join(t.etape_reglee, g.etape_id == e.id)
+        .where(g.utilisateur_id == moi, e.programme_id == programme)
+    )
+    return dict(simples.first() or {}), set(masquees), dict(annees.all()), dict(tours.all())
+
+
+def _etapes(communs: dict, masquees: set[str], tours: dict[str, int]) -> list[dict]:
+    """Toutes les étapes du programme, avec le nombre de tours de la personne."""
+    return [
+        e | {"passages": tours.get(e["cle"], e["passages"]), "suivie": e["cle"] not in masquees}
+        for e in communs["etapes"]
+    ]
+
+
+def _plus_grand(etapes: list[dict]) -> int:
+    """Le nombre de tours prévus : celui de l'étape suivie qui en demande le plus."""
+    return max(e["passages"] for e in etapes if e["suivie"])
+
+
+def tours_par_etape(c: sa.Connection, acteur: Acteur) -> dict[str, int]:
+    """Tours prévus pour chaque étape, masquées comprises."""
+    communs = programmes.reglages(c, acteur.programme_id)
+    _, masquees, _, tours = _ecarts(c, acteur)
+    return {e["cle"]: e["passages"] for e in _etapes(communs, masquees, tours)}
 
 
 def _suivante(annee: str) -> str | None:
@@ -47,7 +73,8 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     """Tous les choix possibles et ce qui est retenu, pour la page des réglages."""
     acteur.exiger(LIRE)
     communs = programmes.reglages(c, acteur.programme_id)
-    simples, masquees, annees = _ecarts(c, acteur)
+    simples, masquees, annees, tours = _ecarts(c, acteur)
+    etapes = _etapes(communs, masquees, tours)
     toutes = {a: True for a in communs["annees"]} | annees
     if toutes and (suivante := _suivante(max(toutes))):
         toutes[suivante] = False
@@ -59,13 +86,13 @@ def lire(c: sa.Connection, acteur: Acteur) -> dict:
     )
     return {
         "styles": [{"cle": cle, "nom": nom} for cle, nom in STYLES.items()],
-        "passages": simples.get("passages") or communs["passages"],
+        "passages": _plus_grand(etapes),
         "passages_max": PASSAGES_MAX,
         "sessions": simples.get("sessions") or communs["sessions"],
         "sessions_max": SESSIONS_MAX,
         "semestre": simples.get("semestre"),
         "semestres": [dict(r) for r in semestres.mappings()],
-        "etapes": [e | {"suivie": e["cle"] not in masquees} for e in communs["etapes"]],
+        "etapes": etapes,
         "annees": [{"nom": a, "suivie": toutes[a]} for a in sorted(toutes)],
     }
 
@@ -74,13 +101,14 @@ def reglages(c: sa.Connection, acteur: Acteur) -> dict:
     """Les réglages qui s'appliquent à l'acteur : ceux du programme, corrigés de ses écarts."""
     acteur.exiger(LIRE)
     communs = programmes.reglages(c, acteur.programme_id)
-    simples, masquees, annees = _ecarts(c, acteur)
+    simples, masquees, annees, tours = _ecarts(c, acteur)
+    etapes = _etapes(communs, masquees, tours)
     retenues = {a: True for a in communs["annees"]} | annees
     return communs | {
-        "passages": simples.get("passages") or communs["passages"],
+        "passages": _plus_grand(etapes),
         "sessions": simples.get("sessions") or communs["sessions"],
         "semestre": simples.get("semestre"),
-        "etapes": [e for e in communs["etapes"] if e["cle"] not in masquees],
+        "etapes": [{k: e[k] for k in ("cle", "nom", "passages")} for e in etapes if e["suivie"]],
         "annees": sorted(a for a, suivie in retenues.items() if suivie),
     }
 
@@ -104,27 +132,41 @@ def commencer(c: sa.Connection, acteur: Acteur) -> None:
 
 
 def regler(c: sa.Connection, acteur: Acteur, **valeurs) -> None:
-    """Change un ou plusieurs réglages : passages, sessions, semestre, etapes, annees."""
+    """Change un ou plusieurs réglages : tours, sessions, semestre, etapes, annees.
+
+    `tours` : nombre par clé d'étape. `passages` : le même partout, envoyé par une page d'avant ce choix.
+    """
     acteur.exiger(ECRIRE)
     p = t.programme.c
-    commun = c.execute(sa.select(p.passages, p.sessions).where(p.id == acteur.programme_id)).first()
+    commun = c.execute(sa.select(p.sessions).where(p.id == acteur.programme_id)).first()
     if not commun:
         raise Introuvable("Aucun programme n'est rattaché à ce compte.")
     ecarts = {}
-    for cle, maximum in (("passages", PASSAGES_MAX), ("sessions", SESSIONS_MAX)):
-        if cle in valeurs:
-            valeur = valeurs[cle]
-            if valeur is None or not 1 <= valeur <= maximum:
-                raise Invalide(f"Ce nombre doit être compris entre 1 et {maximum}.")
-            ecarts[cle] = None if valeur == getattr(commun, cle) else valeur
+    if "sessions" in valeurs:
+        sessions = _borner(valeurs["sessions"], SESSIONS_MAX)
+        ecarts["sessions"] = None if sessions == commun.sessions else sessions
     if "semestre" in valeurs:
         ecarts["semestre_id"] = _semestre(c, acteur, valeurs["semestre"])
     if ecarts:
         _ecrire(c, acteur, ecarts)
+    if "passages" in valeurs:
+        actuels = tours_par_etape(c, acteur)
+        passages = _borner(valeurs["passages"], PASSAGES_MAX)
+        if len(set(actuels.values())) > 1:
+            raise Conflit("Le nombre de tours se règle maintenant par étape : recharge la page.")
+        _choisir_tours(c, acteur, dict.fromkeys(actuels, passages))
+    if "tours" in valeurs:
+        _choisir_tours(c, acteur, valeurs["tours"])
     if "etapes" in valeurs:
         _choisir_etapes(c, acteur, valeurs["etapes"])
     if "annees" in valeurs:
         _choisir_annees(c, acteur, valeurs["annees"])
+
+
+def _borner(valeur: int | None, maximum: int) -> int:
+    if valeur is None or not 1 <= valeur <= maximum:
+        raise Invalide(f"Ce nombre doit être compris entre 1 et {maximum}.")
+    return valeur
 
 
 def _semestre(c, acteur: Acteur, ident: str | None) -> str | None:
@@ -160,6 +202,28 @@ def _choisir_etapes(c, acteur: Acteur, cles: list[str] | None) -> None:
             t.etape_masquee.insert(),
             [{"utilisateur_id": acteur.utilisateur_id, "etape_id": x} for x in masquees],
         )
+
+
+def _choisir_tours(c, acteur: Acteur, tours: dict[str, int] | None) -> None:
+    e, g = t.etape.c, t.etape_reglee.c
+    communes = {
+        x.cle: x
+        for x in c.execute(sa.select(e.cle, e.id, e.passages).where(e.programme_id == acteur.programme_id))
+    }
+    if not tours or not set(tours) <= set(communes):
+        raise Invalide("Cette étape n'est pas dans ton programme.")
+    for cle, n in tours.items():
+        _borner(n, PASSAGES_MAX)
+        etape = communes[cle]
+        c.execute(
+            t.etape_reglee.delete().where(g.utilisateur_id == acteur.utilisateur_id, g.etape_id == etape.id)
+        )
+        if n != etape.passages:
+            c.execute(
+                t.etape_reglee.insert().values(
+                    utilisateur_id=acteur.utilisateur_id, etape_id=etape.id, passages=n
+                )
+            )
 
 
 def _choisir_annees(c, acteur: Acteur, noms: list[str] | None) -> None:

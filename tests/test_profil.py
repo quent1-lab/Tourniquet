@@ -65,14 +65,49 @@ def test_cinquieme_tour_garde_quand_on_revient(faire, moi, ids):
 
 def test_seuls_les_ecarts_sont_enregistres(faire, moi, moteur):
     """Une valeur remise au réglage commun suit de nouveau ce qui change pour tous."""
-    faire(service.regler, moi, passages=6, etapes=["fiche"], annees=["2024-2025"])
-    communs = {"passages": 4, "etapes": ["fiche", "qcm", "dp"]}
+    faire(service.regler, moi, tours={"fiche": 6, "dp": 2}, etapes=["fiche"], annees=["2024-2025"])
+    communs = {"tours": {"fiche": 4, "qcm": 4, "dp": 4}, "etapes": ["fiche", "qcm", "dp"]}
     annees = ["2022-2023", "2023-2024", "2024-2025", "2025-2026"]
     faire(service.regler, moi, **communs, annees=annees)
-    assert compter(moteur, t.etape_masquee) == compter(moteur, t.annee_choisie) == 0
+    for table in (t.etape_masquee, t.etape_reglee, t.annee_choisie):
+        assert compter(moteur, table) == 0, table.name
     with base.ecriture(moteur) as c:
-        c.execute(t.programme.update().values(passages=3))
+        c.execute(t.etape.update().values(passages=3))
     assert faire(service.reglages, moi)["passages"] == 3
+
+
+def test_chaque_etape_a_son_nombre_de_tours(faire, moi, ids):
+    item = ids["M01-901-1"]
+    faire(service.regler, moi, tours={"dp": 2})
+    r = faire(service.reglages, moi)
+    assert (r["passages"], {e["cle"]: e["passages"] for e in r["etapes"]}) == (
+        4,
+        {"fiche": 4, "qcm": 4, "dp": 2},
+    )
+    for passage in (1, 2):
+        faire(suivi.valider, moi, item, "dp", passage, JOUR)
+    with pytest.raises(Conflit):
+        faire(suivi.valider, moi, item, "dp", 3, JOUR)
+    # « 4 partout » s'arrête au nombre de chaque étape.
+    autre = ids["M01-902-1"]
+    faire(suivi.completer, moi, [{"items": [autre], "etapes": {"fiche": 4, "dp": 4}, "niveau": None}])
+    faits = faire(suivi.lire, moi)["etapes"][autre]
+    assert (len(faits["fiche"]), len(faits["dp"])) == (4, 2)
+    # Masquée, l'étape la plus longue ne compte plus ; elle retrouve son nombre en revenant.
+    faire(service.regler, moi, tours={"fiche": 6}, etapes=["qcm", "dp"])
+    assert faire(service.reglages, moi)["passages"] == 4
+    faire(service.regler, moi, etapes=["fiche", "qcm", "dp"])
+    assert faire(service.reglages, moi)["passages"] == 6
+
+
+def test_page_d_avant_les_tours_par_etape(faire, moi):
+    """Elle envoie un seul nombre : accepté tant qu'il n'écrase pas des nombres différents."""
+    faire(service.regler, moi, passages=5)
+    assert {e["passages"] for e in faire(service.reglages, moi)["etapes"]} == {5}
+    faire(service.regler, moi, tours={"dp": 2})
+    with pytest.raises(Conflit, match="recharge"):
+        faire(service.regler, moi, passages=4)
+    assert faire(service.lire, moi)["etapes"][2]["passages"] == 2
 
 
 def test_etape_masquee_garde_ses_donnees(faire, moi, ids):
@@ -103,6 +138,11 @@ def test_reglages_refuses(faire, moi, moteur, fichier):
         {"passages": 0},
         {"passages": 9},
         {"passages": None},
+        {"tours": {}},
+        {"tours": None},
+        {"tours": {"inconnue": 2}},
+        {"tours": {"dp": 0}},
+        {"tours": {"dp": 9}},
         {"sessions": 5},
         {"etapes": []},
         {"etapes": ["inconnue"]},
@@ -231,7 +271,7 @@ def test_supprimer_son_compte(moteur, config, admin, programme, faire):
         assert a.post(u, json={"mot_de_passe": MDP}).status_code == 204
         assert a.get("/api/v1/etat").json()["compte"] is None
     assert compter(moteur, t.utilisateur) == 1
-    for table in (t.reglage, t.etape_masquee, t.annee_choisie, t.session):
+    for table in (t.reglage, t.etape_masquee, t.etape_reglee, t.annee_choisie, t.session):
         assert compter(moteur, table) == 0, table.name
     assert admin in config.supprimes.read_text()
 

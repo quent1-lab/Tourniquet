@@ -18,7 +18,8 @@ class Style(BaseModel):
 class Reglages(BaseModel):
     """Seuls les champs envoyés changent."""
 
-    passages: int | None = None
+    passages: int | None = None  # le même pour toutes les étapes : pages ouvertes avant les tours par étape
+    tours: dict[str, int] | None = Field(None, max_length=50)
     sessions: int | None = None
     semestre: str | None = Field(None, max_length=36)
     etapes: list[str] | None = Field(None, max_length=50)

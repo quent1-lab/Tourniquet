@@ -145,7 +145,7 @@ def valider(c, acteur: Acteur, ligne_id: str, etape: str, passage: int, jour: da
     _, faits = _tours(c, acteur, ligne_id, etape_id)
     if 1 <= passage <= faits:
         return
-    if passage != faits + 1 or passage > profil.reglages(c, acteur)["passages"]:
+    if passage != faits + 1 or passage > profil.tours_par_etape(c, acteur)[etape]:
         raise Conflit("Ce tour ne peut pas être validé maintenant.")
     c.execute(
         t.realisation.insert().values(
@@ -236,13 +236,15 @@ def _alleger_historique(c, acteur: Acteur, lignes: list[str]) -> None:
 def completer(c, acteur: Acteur, cibles: list[dict]) -> int | None:
     """Amène des items au nombre de tours voulu, sans date et sans jamais rien retirer.
 
-    Une cible : `items`, `etapes` (tours voulus par clé d'étape) et `niveau`, facultatif.
+    Une cible : `items`, `etapes` (tours voulus par clé d'étape) et `niveau`, facultatif. Les tours voulus
+    s'arrêtent au nombre réglé pour l'étape.
     Rend l'identifiant du lot, ou rien si tout y était déjà.
     """
     acteur.exiger(ECRIRE)
     moi, programme = acteur.utilisateur_id, acteur.programme_id
     r, m, li = t.realisation.c, t.maitrise.c, t.ligne.c
-    maximum = profil.reglages(c, acteur)["passages"]
+    prevus = profil.tours_par_etape(c, acteur)
+    maximum = max(prevus.values())
     lignes = set(c.scalars(sa.select(li.id).where(li.programme_id == programme, li.archive_le.is_(None))))
     etapes = dict(
         c.execute(sa.select(t.etape.c.cle, t.etape.c.id).where(t.etape.c.programme_id == programme)).all()
@@ -275,7 +277,8 @@ def completer(c, acteur: Acteur, cibles: list[dict]) -> int | None:
         if niveau is not None and niveau not in niveaux:
             raise Introuvable("Ce niveau n'existe pas.")
         for item in cible["items"]:
-            for cle, voulus in cible["etapes"].items():
+            for cle, demandes in cible["etapes"].items():
+                voulus = min(demandes, prevus[cle])  # « 4 partout » s'arrête au nombre de chaque étape
                 deja = faits.get((item, etapes[cle]), 0)
                 for passage in range(deja + 1, voulus + 1):
                     tours.append(

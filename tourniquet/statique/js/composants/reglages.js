@@ -1,6 +1,6 @@
 // Cartes de réglages de la page Profil. Chaque geste s'enregistre aussitôt ; un refus du serveur redessine la page.
 import { choisirStyle, defaire, regler } from '../actions.js';
-import { el, icone } from '../dom.js';
+import { el, icone, remplir } from '../dom.js';
 import { preparer } from '../pages/depart.js';
 import { appliquerStyle, styleCourant } from '../styles.js';
 import { pluriel, quand } from '../suivi.js';
@@ -33,29 +33,35 @@ export function carteStyle(profil) {
         el('b', {}, nom, icone('coche'))))));
 }
 
-function nombre(profil, cle, nom) {
+/** `x[cle]` va de 1 à `maximum` ; `envoi()` : ce qui part au serveur après un changement. */
+function compteur(x, cle, maximum, nom, envoi) {
   const valeur = el('b', { 'aria-live': 'polite' });
-  const bouton = (pas, signe, mot) => el('button', { type: 'button', 'aria-label': `${mot}, ${nom.toLowerCase()}`, onclick() {
-    profil[cle] += pas;
+  const bouton = (pas, signe, mot) => el('button', { type: 'button', 'aria-label': `${mot}, ${nom}`, onclick() {
+    x[cle] += pas;
     dessiner();
-    regler({ [cle]: profil[cle] }, revenir);
+    regler(envoi(), revenir);
   } }, signe);
   const moins = bouton(-1, '−', 'Moins');
   const plus = bouton(1, '+', 'Plus');
   function dessiner() {
-    valeur.textContent = profil[cle];
-    moins.disabled = profil[cle] <= 1;
-    plus.disabled = profil[cle] >= profil[`${cle}_max`];
+    valeur.textContent = x[cle];
+    moins.disabled = x[cle] <= 1;
+    plus.disabled = x[cle] >= maximum;
   }
   dessiner();
-  return rangee(nom, el('span', { class: 'compteur' }, moins, valeur, plus));
+  return el('span', { class: 'compteur' }, moins, valeur, plus);
 }
 
+/** Un nombre de tours par étape suivie. */
+const toursParEtape = profil => profil.etapes.filter(e => e.suivie).map(e => rangee(`Tours de ${e.nom}`,
+  compteur(e, 'passages', profil.passages_max, `tours de ${e.nom}`, () => ({ tours: { [e.cle]: e.passages } }))));
+
 /** Choix multiple dont au moins un reste retenu. */
-function choix(profil, cle, identifiant) {
+function choix(profil, cle, identifiant, apres = () => {}) {
   const boutons = profil[cle].map(x => el('button', { type: 'button', onclick() {
     x.suivie = !x.suivie;
     dessiner();
+    apres();
     regler({ [cle]: profil[cle].filter(y => y.suivie).map(y => y[identifiant]) }, revenir);
   } }, x.nom));
   function dessiner() {
@@ -87,9 +93,10 @@ function ajoutGroupe({ id, items, modules, cree_le: instant }) {
 }
 
 export function carteRevisions(profil) {
+  const tours = el('div', { class: 'regs' }, toursParEtape(profil));
   return carte('Révisions', 'Ne change que ton affichage. Rien n’est effacé : ce que tu masques revient si tu changes d’avis.',
-    nombre(profil, 'passages', 'Nombre de tours'),
-    rangee('Étapes suivies', choix(profil, 'etapes', 'cle')),
+    rangee('Étapes suivies', choix(profil, 'etapes', 'cle', () => remplir(tours, ...toursParEtape(profil)))),
+    tours,
     rangee('À l’ouverture', el('select', { 'aria-label': 'Module montré à l’ouverture',
       onchange: e => regler({ semestre: e.target.value || null }, revenir) },
     el('option', { value: '' }, 'Dernier module travaillé'),
@@ -102,4 +109,5 @@ export function carteRevisions(profil) {
 }
 
 export const carteAnnales = profil => carte('Annales', 'Les années à travailler, pour toi.',
-  rangee('', choix(profil, 'annees', 'nom')), nombre(profil, 'sessions', 'Sessions par année'));
+  rangee('', choix(profil, 'annees', 'nom')), rangee('Sessions par année',
+    compteur(profil, 'sessions', profil.sessions_max, 'sessions par année', () => ({ sessions: profil.sessions }))));

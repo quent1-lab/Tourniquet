@@ -1,7 +1,7 @@
 // Programme et avancement en mémoire, et tout ce qui s'en déduit. Aucun affichage ici.
 import { lire } from './api.js';
 
-export let R = null; // réglages de la personne : passages, étapes, niveaux, années, sessions, barème, lisa, semestre
+export let R = null; // réglages de la personne : passages (le plus grand nombre de tours), étapes et leurs passages, niveaux, années, sessions, barème, lisa, semestre
 export let semestres = [];
 export let modules = [];
 export let notes = [];
@@ -96,20 +96,24 @@ export const correspond = (i, recherche) =>
   sansAccent(`${i.numero ?? ''} ${i.libelle} ${college(i)}`).includes(sansAccent(recherche.trim()));
 
 // --- Avancement ---
-export const fois = (i, etape) => Math.min(i.faits[etape].length, R.passages);
-export const tours = i => Math.min(...R.etapes.map(e => fois(i, e.cle)));
+/** Tours prévus pour une étape : chacune a son nombre. */
+export const prevus = etape => R.etapes.find(e => e.cle === etape).passages;
+export const fois = (i, etape) => Math.min(i.faits[etape].length, prevus(etape));
+/** Tours bouclés. Une étape arrivée à son nombre n'en retient plus aucun : à 4, 4 et 2, les tours 3 et 4 se font à deux étapes. */
+export const tours = i => Math.min(...R.etapes.map(e => (fois(i, e.cle) >= e.passages ? R.passages : fois(i, e.cle))));
 export const total = i => R.etapes.reduce((s, e) => s + fois(i, e.cle), 0);
 export const commence = m => m.items.some(i => total(i) > 0);
 export const pourcent = (m, etape) =>
-  Math.round(100 * m.items.reduce((s, i) => s + fois(i, etape), 0) / (m.items.length * R.passages || 1));
+  Math.round(100 * m.items.reduce((s, i) => s + fois(i, etape), 0) / (m.items.length * prevus(etape) || 1));
 
 export function avancement(m) {
   const boucles = m.items.length ? Math.min(...m.items.map(tours)) : 0;
   const tour = Math.min(boucles + 1, R.passages);
   const reste = m.items.filter(i => tours(i) < tour);
+  const encore = R.etapes.filter(e => e.passages >= tour); // celles que ce tour demande
   return {
     tour, reste, boucles, fini: boucles >= R.passages, nombre: m.items.length, faits: m.items.length - reste.length,
-    part: i => R.etapes.filter(e => fois(i, e.cle) >= tour).length / R.etapes.length,
+    part: i => encore.filter(e => fois(i, e.cle) >= tour).length / encore.length,
   };
 }
 

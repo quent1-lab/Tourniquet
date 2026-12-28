@@ -30,7 +30,8 @@ class Vue:
         self.suivi = suivi.lire(c, acteur)
         self.planning = planning.lire(c, acteur)
         self.aujourdhui = t.jour_local(t.maintenant())
-        self.etapes = [e["cle"] for e in self.reglages["etapes"]]
+        self.prevus = {e["cle"]: e["passages"] for e in self.reglages["etapes"]}
+        self.etapes = list(self.prevus)
         self.modules = [m | {"semestre": s} for s in self.programme["semestres"] for m in s["modules"]]
         self.lignes = {i["id"]: i | {"module": m} for m in self.modules for i in m["items"]}
 
@@ -38,21 +39,26 @@ class Vue:
         return self.suivi["etapes"].get(item, {}).get(etape, [])
 
     def tours(self, item: str) -> int:
-        """Tours entiers : toutes les étapes suivies y sont faites."""
-        return min(min(len(self.faits(item, e)), self.reglages["passages"]) for e in self.etapes)
+        """Tours bouclés : une étape arrivée à son nombre de tours n'en retient plus aucun."""
+        faits = {e: len(self.faits(item, e)) for e in self.etapes}
+        return min(self.reglages["passages"] if n >= self.prevus[e] else n for e, n in faits.items())
 
     def fin_du_tour(self, item: str, tour: int) -> date | None:
         """Jour de la dernière étape du tour ; rien si aucune n'est datée ou si le tour n'est pas fini."""
         if not tour or self.tours(item) < tour:
             return None
-        return max((j for e in self.etapes if (j := self.faits(item, e)[tour - 1])), default=None)
+        jours = (self.faits(item, e)[min(tour, n) - 1] for e, n in self.prevus.items())
+        return max((j for j in jours if j), default=None)
 
     def prevu_fait(self, seance: dict, item: str) -> bool:
-        prevues = [self.faits(item, e) for e in self.etapes if e in seance["etapes"]]
-        return all(
-            any(j and j >= seance["jour"] for j in jours)
-            for jours in prevues or [[self.fin_du_tour(item, self.tours(item))]]
-        )
+        def recente(jours: list[date | None]) -> bool:
+            return any(j and j >= seance["jour"] for j in jours)
+
+        prevues = [e for e in self.etapes if e in seance["etapes"]]
+        if not prevues:
+            return recente([self.fin_du_tour(item, self.tours(item))])
+        # Une étape arrivée à son nombre de tours n'a plus rien à valider.
+        return all(recente(jours := self.faits(item, e)) or len(jours) >= self.prevus[e] for e in prevues)
 
     def cible(self, module: str) -> dict | None:
         """Prochain partiel du module et tours à y avoir faits."""
@@ -110,7 +116,7 @@ def avancement(c, acteur: Acteur, _: Demande) -> dict:
                     "items": len(items),
                     "items_par_tours_finis": {n: tours.count(n) for n in sorted(set(tours))},
                     "etapes_faites": {
-                        e: sum(min(len(v.faits(i, e)), r["passages"]) for i in items) for e in v.etapes
+                        e: sum(min(len(v.faits(i, e)), v.prevus[e]) for i in items) for e in v.etapes
                     },
                     "maitrise": niveaux,
                     "prochain_partiel": cible,

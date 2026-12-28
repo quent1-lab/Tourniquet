@@ -63,7 +63,9 @@ def _items(c, acteur: Acteur):
             sa.select(r.ligne_id, r.etape_id, r.passage, r.fait_le).where(r.utilisateur_id == moi)
         )
     }
-    tours = max([programmes.reglages(c, acteur.programme_id)["passages"], *(k[2] for k in faits)])
+    tours = max(
+        [e["passages"] for e in programmes.reglages(c, acteur.programme_id)["etapes"]] + [k[2] for k in faits]
+    )
     niveaux = dict(
         c.execute(
             sa.select(m.ligne_id, t.niveau.c.nom)

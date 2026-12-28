@@ -182,10 +182,73 @@ def test_migration_0002_garde_les_donnees(config):
         assert sorted(c.execute(noms).all()) == [("lp1", "Pédiatrie"), ("lp2", "Pédiatrie")]
         assert c.scalar(sa.select(sa.func.count()).select_from(t.college)) == 1
         p = programmes.reglages(c, "p2")
-        assert (p["passages"], p["etapes"], p["annees"]) == (5, reglages["etapes"], reglages["annees"])
+        assert p["etapes"] == [e | {"passages": 5} for e in reglages["etapes"]]
+        assert p["annees"] == reglages["annees"]
         assert p["niveaux"][1] == {"cle": "acquis", "nom": "Acquis", "couleur": "#6fc29a"}
         assert c.scalars(sa.select(t.session.c.utilisateur_id)).all() == ["u"]
         assert c.scalars(sa.select(t.lien_acces.c.empreinte)).all() == ["i"]
+    m.dispose()
+
+
+@propre_a_sqlite
+def test_migration_0009_repartit_les_tours(config):
+    """Le nombre commun et celui de chacun passent sur chaque étape, même masquée ; le reste ne bouge pas."""
+    base.migrer(config.url_base, "0008")
+    m = base.creer_moteur(config.url_base)
+    le = "2026-01-01 00:00:00.000000"
+    with base.ecriture(m) as c:
+
+        def ajouter(table, **valeurs):
+            noms = ",".join(valeurs)
+            points = ",".join("?" * len(valeurs))
+            c.exec_driver_sql(f"INSERT INTO {table} ({noms}) VALUES ({points})", tuple(valeurs.values()))
+
+        ajouter("faculte", id="f", nom="F")
+        for p, n in (("p1", 4), ("p2", 3)):
+            communs = {"sessions": 2, "bareme": 20, "lisa": "https://x/", "cree_le": le}
+            ajouter("programme", id=p, faculte_id="f", nom=p, passages=n, **communs)
+            for rang, cle in enumerate(("fiche", "dp")):
+                ajouter("etape", id=f"{p}{cle}", programme_id=p, cle=cle, nom=cle, ordre=rang)
+            ajouter("semestre", id=f"s{p}", programme_id=p, code="s", nom="S", ordre=1, importe="{}")
+            commun = {"programme_id": p, "ordre": 1, "importe": "{}"}
+            ajouter(
+                "module", id=f"m{p}", semestre_id=f"s{p}", code="M", nom="M", teinte=0, ton="base", **commun
+            )
+            ajouter("ligne", id=f"l{p}", module_id=f"m{p}", code_import="c", libelle="Item", **commun)
+        for u, p in (("a", "p1"), ("b", "p1"), ("c", "p2")):
+            compte = {"mot_de_passe": "x", "role": "membre", "actif": 1, "cree_le": le}
+            ajouter("utilisateur", id=u, email=f"{u}@b.fr", nom=u, programme_id=p, **compte)
+            fait = {"ligne_id": f"l{p}", "etape_id": f"{p}fiche", "passage": 1, "cree_le": le}
+            ajouter("realisation", utilisateur_id=u, **fait)
+        ajouter("etape_masquee", utilisateur_id="a", etape_id="p1dp")
+        ajouter("reglage", utilisateur_id="a", programme_id="p1", passages=6, sessions=3)
+        ajouter("reglage", utilisateur_id="b", programme_id="p1", sessions=1)
+    m.dispose()
+    base.migrer(config.url_base)
+    m = base.creer_moteur(config.url_base)
+    with base.lecture(m) as c:
+        assert compare_metadata(MigrationContext.configure(c), t.metadata) == []
+        e, g = t.etape.c, t.etape_reglee.c
+        assert dict(c.execute(sa.select(e.id, e.passages)).all()) == {
+            "p1fiche": 4, "p1dp": 4, "p2fiche": 3, "p2dp": 3,
+        }  # fmt: skip
+        regles = c.execute(sa.select(g.utilisateur_id, g.etape_id, g.passages).order_by(g.etape_id)).all()
+        assert regles == [("a", "p1dp", 6), ("a", "p1fiche", 6)]
+        r = t.reglage.c
+        assert c.execute(sa.select(r.utilisateur_id, r.sessions).order_by(r.utilisateur_id)).all() == [
+            ("a", 3),
+            ("b", 1),
+        ]
+        assert c.scalar(sa.select(sa.func.count()).select_from(t.realisation)) == 3
+        assert c.scalars(sa.select(t.etape_masquee.c.etape_id)).all() == ["p1dp"]
+    # Les contraintes refaites tiennent toujours.
+    for ordre in (
+        "UPDATE programme SET sessions = 0",
+        "UPDATE reglage SET sessions = 0",
+        "UPDATE etape SET passages = 0",
+    ):
+        with pytest.raises(sa.exc.IntegrityError), base.ecriture(m) as c:
+            c.exec_driver_sql(ordre)
     m.dispose()
 
 
