@@ -44,6 +44,11 @@ class Config:
         return self.dossier / "copie-externe.txt"
 
     @property
+    def envoi(self) -> Path:
+        """Dernier envoi chiffré hors du serveur : réussite, échec, fin du lien."""
+        return self.dossier / "envoi.json"
+
+    @property
     def echec_maj(self) -> Path:
         """Dernière mise à jour automatique en échec, s'il y en a une."""
         return self.dossier / "echec-mise-a-jour.json"

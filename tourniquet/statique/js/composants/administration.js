@@ -76,6 +76,23 @@ export async function etatCopie() {
     : 'Aucune copie des sauvegardes hors du serveur.');
 }
 
+/** Envoi chiffré de la nuit : rien tant qu'il n'a jamais servi, puis son âge, son échec et la fin prochaine du lien. */
+export async function etatEnvoi() {
+  const { envoi } = await lire('/admin/envoi');
+  if (!envoi) return null;
+  const { reussie, echec, expire } = envoi;
+  const moment = le => `${quand(le).toLowerCase()} à ${new Date(le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+  const vieille = !reussie || Date.now() - new Date(reussie) > 2 * JOUR;
+  const reste = expire && new Date(expire) - Date.now();
+  const bientot = expire && reste < 30 * JOUR;
+  const fin = bientot && new Date(expire).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  return el('p', { class: echec || vieille || bientot ? 'doux alerte' : 'doux' }, [
+    echec && `L’envoi chiffré a échoué, ${moment(echec.le)}. ${echec.raison}`,
+    reussie ? `Dernière sauvegarde chiffrée envoyée : ${moment(reussie)}${vieille ? ', il y a plus de deux jours' : ''}.` : 'Aucune sauvegarde chiffrée envoyée.',
+    bientot && (reste > 0 ? `Le lien d’envoi expire le ${fin} : il faut le renouveler.` : `Le lien d’envoi a expiré le ${fin}.`),
+  ].filter(Boolean).join(' '));
+}
+
 /** Rien à dire quand la dernière mise à jour automatique a réussi. */
 export async function etatMiseAJour() {
   const { echec } = await lire('/admin/mise-a-jour');

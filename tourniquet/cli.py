@@ -6,7 +6,7 @@ import json
 import sys
 from pathlib import Path
 
-from tourniquet import __version__, base, miseajour, sauvegarde
+from tourniquet import __version__, base, envoi, miseajour, sauvegarde
 from tourniquet.acteur import Acteur
 from tourniquet.comptes import service as comptes
 from tourniquet.config import Config, lire_config
@@ -142,6 +142,11 @@ def sauvegarder(config: Config, _) -> None:
     print(sauvegarde.sauvegarder(config))
 
 
+def envoyer_sauvegarde(config: Config, a) -> None:
+    nom, taille = envoi.envoyer(config, a.cles)
+    print(f"Envoyée : {nom} ({taille} octets)")
+
+
 def noter_copie(config: Config, _) -> None:
     print(f"Copie notée : {sauvegarde.noter_copie(config):%Y-%m-%d %H:%M} UTC")
 
@@ -193,6 +198,10 @@ def _arguments() -> argparse.ArgumentParser:
     s = commande("supprimer-compte", supprimer_compte, "efface un compte et son avancement")
     s.add_argument("email")
     commande("sauvegarder", sauvegarder, "copie la base et contrôle la copie", False)
+    s = commande(
+        "envoyer-sauvegarde", envoyer_sauvegarde, "chiffre une copie de la base et l'envoie ailleurs", False
+    )
+    s.add_argument("cles", type=Path, help="fichier de clés publiques age")
     commande("noter-copie", noter_copie, "note qu'une sauvegarde vient d'être rangée ailleurs", False)
     s = commande("noter-echec", noter_echec, "note qu'une mise à jour automatique a échoué", False)
     s.add_argument("version_en_echec", nargs="?", metavar="VERSION", help="absente : efface l'alerte")

@@ -69,18 +69,25 @@ def _nettoyer(fichier: Path) -> None:
         Path(f"{fichier}{suffixe}").unlink(missing_ok=True)
 
 
-def sauvegarder(config: Config, motif: str = "manuelle", garder: int = GARDER) -> Path:
+def copier_vers(config: Config, cible: Path) -> None:
+    """Copie la base dans un seul fichier, contrôlé."""
     source = _fichier(config)
     if not source.exists():
+        raise Introuvable("Aucune base à sauvegarder.")
+    _copier(source, cible)
+    with closing(sqlite3.connect(cible)) as b:
+        b.execute("PRAGMA journal_mode = DELETE")  # un seul fichier, facile à déplacer
+    _controler(cible)
+
+
+def sauvegarder(config: Config, motif: str = "manuelle", garder: int = GARDER) -> Path:
+    if not _fichier(config).exists():
         raise Introuvable("Aucune base à sauvegarder.")
     dossier = config.sauvegardes
     dossier.mkdir(parents=True, exist_ok=True, mode=0o700)
     provisoire = _provisoire(dossier)
     try:
-        _copier(source, provisoire)
-        with closing(sqlite3.connect(provisoire)) as b:
-            b.execute("PRAGMA journal_mode = DELETE")  # un seul fichier, facile à déplacer
-        _controler(provisoire)
+        copier_vers(config, provisoire)
         cible = dossier / f"{datetime.now(UTC):%Y%m%dT%H%M%S%f}Z-{motif}.db"
         provisoire.replace(cible)
     finally:

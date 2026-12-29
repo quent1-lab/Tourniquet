@@ -90,6 +90,20 @@ Tant que le site tourne, il copie sa base tous les quarts d'heure si quelque cho
 
 Une sauvegarde rangée sur la même machine disparaît avec elle. Copiez-la ailleurs, puis lancez `tourniquet noter-copie` sur le serveur : l'administration voit la date de la dernière copie en bas de son profil, en rouge au-delà de deux jours.
 
+`tourniquet envoyer-sauvegarde CLES` va plus loin : la commande copie la base et la liste des comptes supprimés, les chiffre avec [age](https://age-encryption.org) pour les clés publiques du fichier `CLES`, puis dépose l'archive par un `PUT` à l'adresse `SAUVEGARDE_URL`, par exemple un lien d'envoi en écriture seule vers un stockage en ligne. Lancez-la chaque nuit. `SAUVEGARDE_EXPIRE`, facultative, donne la date de fin de ce lien : l'administration est prévenue un mois avant, comme elle l'est d'un envoi en échec ou vieux de plus de deux jours. Le lien se donne par l'environnement et n'est jamais affiché. Les anciennes archives se suppriment du côté du stockage.
+
+Pour restaurer une archive, il faut la clé privée, à garder hors du serveur. Site arrêté :
+
+```sh
+age -d -i CLE_PRIVEE -o archive.tar tourniquet_AAAAMMJJ_HHMMSS.tar.age
+mkdir reprise && tar -xf archive.tar -C reprise
+touch donnees/comptes-supprimes.txt reprise/comptes-supprimes.txt
+sort -u donnees/comptes-supprimes.txt reprise/comptes-supprimes.txt -o donnees/comptes-supprimes.txt
+tourniquet restaurer reprise/tourniquet.db --remplacer
+```
+
+Effacez ensuite `archive.tar` et `reprise`, qui sont en clair.
+
 Si un script met le site à jour tout seul, il peut signaler un échec avec `tourniquet noter-echec VERSION` : l'administration le lit en bas de son profil, jusqu'à ce que `tourniquet noter-echec`, sans version, l'efface.
 
 ## Développement
